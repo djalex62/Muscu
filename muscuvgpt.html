@@ -145,6 +145,46 @@ input,select,textarea,button{max-width:100%;font-family:inherit}
 }
 @media(min-height:800px){#ppl-contenu{padding:16px}.session-title{margin-top:9px}.session-ref{margin:14px 0}}
 
+
+/* Progression & Coach : interface mobile compacte */
+.progress-switch{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:7px}
+.progress-switch button{margin:0;padding:11px 8px;background:transparent;color:var(--mut);font-size:14px}
+.progress-switch button.on{background:var(--acc);color:#111}
+.progress-heading{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.progress-heading .big{margin:0 0 3px}
+.radar-wrap{position:relative;width:100%;max-width:440px;margin:6px auto 0;aspect-ratio:1.12}
+.radar-wrap canvas{width:100%!important;height:100%!important}
+.progress-foot{font-size:11px;line-height:1.4;margin-top:8px}
+.radar-legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:12px}
+.radar-legend span{font-size:12px;color:var(--mut);display:flex;justify-content:space-between;gap:6px}
+.radar-legend b{color:var(--txt)}
+.chart-wrap{height:260px;position:relative;margin-top:12px}
+.chart-wrap canvas{width:100%!important;height:100%!important}
+.all-exos-toggle{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut);margin-top:8px}
+.all-exos-toggle input{width:18px;height:18px;margin:0;accent-color:var(--acc)}
+.progress-insight,.coach-insight{background:#202630;border-radius:12px;padding:12px;margin-top:12px;font-size:13px;line-height:1.45}
+.goal-add{display:grid;grid-template-columns:minmax(0,1fr) 100px auto;gap:6px;align-items:center;margin-top:10px}
+.goal-add input{min-width:0;font-size:14px;padding:10px 8px}
+.goal-add button{margin:0;padding:10px}
+.goal-row{padding:10px 0;border-bottom:1px solid var(--line)}
+.goal-top{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.goal-track{height:7px;border-radius:10px;background:#303541;overflow:hidden;margin-top:7px}
+.goal-track span{display:block;height:100%;background:var(--acc);border-radius:10px}
+.coach-hero{background:linear-gradient(135deg,#242a34,#191d25)}
+.coach-kicker{font-size:10px;letter-spacing:1.5px;color:var(--acc);font-weight:800}
+.coach-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:12px}
+.coach-tile{background:var(--card);border-radius:13px;padding:12px;min-width:0}
+.coach-tile .value{font-size:23px;font-weight:800;margin:5px 0}
+.coach-tile .caption{font-size:11px;color:var(--mut);line-height:1.3}
+.coach-advice{background:var(--card);border-radius:13px;padding:13px;margin-bottom:9px}
+.coach-advice strong{font-size:14px}
+.coach-advice p{font-size:12px;line-height:1.45;color:var(--mut);margin:5px 0 0}
+.calendar-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:10px;text-align:center}
+.calendar-grid span{font-size:11px;color:var(--mut);padding:6px 0;border-radius:7px}
+.calendar-grid span.active{background:rgba(255,122,26,.2);color:var(--acc);font-weight:800}
+.calendar-grid span.today{outline:1px solid var(--acc)}
+@media(max-width:390px){.card{padding:11px}.radar-wrap{aspect-ratio:1}.goal-add{grid-template-columns:minmax(0,1fr) 82px}.goal-add button{grid-column:1/-1}.progress-foot{font-size:10px}.coach-tile .value{font-size:20px}}
+
 </style>
 </head>
 <body>
@@ -197,23 +237,43 @@ input,select,textarea,button{max-width:100%;font-family:inherit}
 </section>
 
 <section id="progression">
-  <div class="card">
-    <label>Exercice</label>
-    <select id="p-exo" onchange="tracer()"></select>
-    <canvas id="graph" height="260"></canvas>
+  <div class="card progress-switch">
+    <button id="p-mode-repartition" class="on" onclick="modeProgression('repartition')">Répartition</button>
+    <button id="p-mode-exercice" onclick="modeProgression('exercice')">Par exercice</button>
   </div>
+  <div class="card" id="p-repartition">
+    <div class="progress-heading"><div><div class="big">Profil musculaire</div><div class="mut">Répartition de ton activité · 30 derniers jours</div></div><span class="tag">RADAR</span></div>
+    <div class="radar-wrap"><canvas id="graph-radar" height="320"></canvas></div>
+    <div class="mut progress-foot">Score en % : chaque axe est comparé à ton groupe le plus sollicité. Le cardio est évalué en minutes actives. Ce graphique mesure la répartition de ton entraînement, pas le volume musculaire réel.</div>
+    <div id="radar-legend" class="radar-legend"></div>
+  </div>
+  <div class="card" id="p-exercices" style="display:none">
+    <div class="big">Progression par exercice</div>
+    <div class="mut">Charge maximale enregistrée par séance, avec tendance.</div>
+    <label>Exercices les plus pratiqués</label>
+    <select id="p-exo" onchange="tracer()"></select>
+    <label class="all-exos-toggle"><input type="checkbox" id="p-tous-exos" onchange="remplirExosProgression()"> Voir toute la banque d'exercices</label>
+    <div class="chart-wrap"><canvas id="graph" height="250"></canvas></div>
+    <div id="progression-insight" class="progress-insight"></div>
+  </div>
+  <div class="card" id="p-objectifs">
+    <div class="big">Objectifs</div><div class="mut">Tes prochains caps, suivis automatiquement.</div>
+    <div id="objectifs-liste"></div>
+    <div class="goal-add"><input id="goal-nom" placeholder="Ex. Développé couché"><input id="goal-cible" type="number" min="1" step="0.5" placeholder="Charge cible (kg)"><button class="mini" onclick="ajouterObjectif()">+ Ajouter</button></div>
+  </div>
+  <div class="card"><div class="big">Calendrier</div><div class="mut">Tes jours d'entraînement ce mois-ci.</div><div id="calendrier-muscu"></div></div>
+  <div class="card"><div class="big">Hall of Fame</div><div class="mut">Tes meilleures performances enregistrées.</div><div id="hall-fame"></div></div>
 </section>
 
 <section id="coach">
+  <div class="card coach-hero"><div class="coach-kicker">TON COACH PERSONNEL</div><div class="big">Le point sur ta progression</div><div class="mut">Des conseils calculés à partir de tes séances, sans jugement.</div></div>
+  <div id="coach-dashboard"></div>
   <div class="card">
-    <label>Exercice</label>
-    <select id="c-exo"></select>
-    <label>Fourchette de reps</label>
-    <input id="c-fourchette" value="6-8" placeholder="Ex. 6-8">
-    <button onclick="conseil()">Que prendre la prochaine fois ?</button>
-    <div class="big" id="c-reponse"></div>
-    <div id="radar-coach" class="feature-note"></div>
+    <div class="big">Prochaine charge</div><label>Exercice</label><select id="c-exo"></select>
+    <label>Fourchette de répétitions</label><input id="c-fourchette" value="6-8" placeholder="Ex. 6-8">
+    <button onclick="conseil()">Calculer ma prochaine charge</button><div class="big" id="c-reponse"></div>
   </div>
+  <div class="card"><div class="big">Équilibre musculaire</div><div id="radar-coach" class="feature-note"></div></div>
 </section>
 
 </main>
@@ -1396,12 +1456,108 @@ if(chronoTimer)clearInterval(chronoTimer);
 chronoTimer=setInterval(afficherChrono,250);
 window.addEventListener('pageshow',afficherChrono);
 
+
+// ====== PROGRESSION AVANCÉE / RADAR / OBJECTIFS / COACH ======
+let chartRadarMuscu = null;
+let progressionMode = 'repartition';
+const CLE_OBJECTIFS = 'muscu-objectifs-v1';
+function modeProgression(mode){
+  progressionMode=mode;
+  document.getElementById('p-repartition').style.display=mode==='repartition'?'block':'none';
+  document.getElementById('p-exercices').style.display=mode==='exercice'?'block':'none';
+  document.getElementById('p-mode-repartition').classList.toggle('on',mode==='repartition');
+  document.getElementById('p-mode-exercice').classList.toggle('on',mode==='exercice');
+  if(mode==='repartition') dessinerRadarMuscu(); else {remplirExosProgression();tracer();}
+}
+function topExercices(){
+  const compte={};
+  donnees.forEach(d=>{const n=(d.exercice||'').trim();if(n)compte[n]=(compte[n]||0)+1;});
+  return Object.entries(compte).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'fr'));
+}
+function remplirExosProgression(){
+  const sel=document.getElementById('p-exo');if(!sel)return;
+  const all=document.getElementById('p-tous-exos')?.checked;
+  const comptes=topExercices();
+  const catalogue=all?[...new Set([...Object.values(BANQUE).flat(),...comptes.map(x=>x[0])])].sort((a,b)=>a.localeCompare(b,'fr')):comptes.slice(0,30).map(x=>x[0]);
+  const ancien=sel.value;
+  sel.innerHTML=catalogue.map(n=>`<option value="${n.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}">${n} · ${(comptes.find(x=>x[0]===n)||[])[1]||0} séries</option>`).join('');
+  if(catalogue.includes(ancien))sel.value=ancien;
+  if(!catalogue.length)sel.innerHTML='<option value="">Aucun exercice enregistré</option>';
+}
+function musclesDonnees(){
+  const labels=['Pecs','Dos','Épaules','Biceps','Triceps','Jambes','Abdos','Cardio'];
+  const v=Object.fromEntries(labels.map(x=>[x,0]));
+  const map=[
+    [/pec|chest|écarté|developpe couche|développé couché|pompe/i,['Pecs','Triceps','Épaules']],
+    [/traction|rowing|tirage|pullover|soulevé de terre/i,['Dos','Biceps']],
+    [/épaule|epaul|militaire|élévation latérale|oiseau/i,['Épaules','Triceps']],
+    [/curl|biceps/i,['Biceps']],
+    [/triceps|barre au front|extension triceps|dips/i,['Triceps']],
+    [/squat|leg|presse|fente|mollet|ischio|quadriceps|extension jambes/i,['Jambes']],
+    [/abdo|gainage|crunch|relevé de jambes/i,['Abdos']]
+  ];
+  const cutoff=new Date();cutoff.setDate(cutoff.getDate()-30);cutoff.setHours(0,0,0,0);
+  donnees.filter(d=>{const dt=new Date((d.date||'')+'T12:00:00');return !isNaN(dt)&&dt>=cutoff;}).forEach(d=>{
+    const nom=d.exercice||'';const matched=map.filter(([rx])=>rx.test(nom)).flatMap(x=>x[1]);
+    const unique=[...new Set(matched)];if(!unique.length)return;
+    const reps=Math.max(0,Number(d.reps)||0),charge=Number(d.poids)||0;
+    // Score de travail : reps x charge externe (ou 1 unité par rep au poids du corps).
+    const score=reps*(charge>0?charge:1);
+    unique.forEach(m=>v[m]+=score/unique.length);
+  });
+  cardio.filter(c=>{const dt=new Date((c.date||'')+'T12:00:00');return !isNaN(dt)&&dt>=cutoff;}).forEach(c=>v.Cardio+=Math.max(0,Number(c.minutes)||0));
+  const max=Math.max(1,...Object.values(v));
+  return {labels,raw:v,pct:labels.map(x=>Math.round(v[x]/max*100))};
+}
+function dessinerRadarMuscu(){
+  const el=document.getElementById('graph-radar');if(!el)return;
+  const d=musclesDonnees();
+  if(!window.Chart){el.style.display='none';return;}
+  el.style.display='block';if(chartRadarMuscu)chartRadarMuscu.destroy();
+  chartRadarMuscu=new Chart(el,{type:'radar',data:{labels:d.labels,datasets:[{label:'Activité relative',data:d.pct,borderColor:'#ff7a1a',backgroundColor:'rgba(255,122,26,.2)',pointBackgroundColor:'#ff7a1a',pointRadius:3,borderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.raw}% du groupe le plus sollicité`}}},scales:{r:{min:0,max:100,ticks:{display:false,stepSize:25},grid:{color:'rgba(255,255,255,.10)'},angleLines:{color:'rgba(255,255,255,.12)'},pointLabels:{color:'#d9dde5',font:{size:11}}}}}});
+  document.getElementById('radar-legend').innerHTML=d.labels.map((x,i)=>`<span>${x}<b>${d.pct[i]}%</b></span>`).join('');
+}
+function tracer(){
+  if(!window.Chart){tracerBase();return;}
+  remplirExosProgression();
+  const exo=document.getElementById('p-exo')?.value;
+  const pts={};
+  seriesDe(exo||'').forEach(d=>{if(d.poids!==null&&d.poids!==''&&Number(d.poids)>0)pts[d.date]=Math.max(pts[d.date]||0,Number(d.poids));});
+  const dates=Object.keys(pts).sort(),values=dates.map(x=>pts[x]);
+  if(chart){chart.destroy();chart=null;}
+  const canvas=document.getElementById('graph');if(!canvas)return;
+  if(!dates.length){canvas.style.display='none';document.getElementById('progression-insight').textContent=exo?'Pas encore de charge externe enregistrée pour cet exercice.':'Enregistre quelques séances pour voir ta progression.';return;}
+  canvas.style.display='block';
+  const n=values.length,avgX=(n-1)/2,avgY=values.reduce((a,b)=>a+b,0)/n;
+  const den=values.reduce((a,_,i)=>a+(i-avgX)**2,0);
+  const slope=den?values.reduce((a,y,i)=>a+(i-avgX)*(y-avgY),0)/den:0;
+  const trend=values.map((_,i)=>Math.round((avgY+slope*(i-avgX))*100)/100);
+  chart=new Chart(canvas,{type:'line',data:{labels:dates.map(x=>{const a=x.split('-');return a.length===3?a[2]+'/'+a[1]:x;}),datasets:[{label:'Charge max (kg)',data:values,borderColor:'#ff7a1a',backgroundColor:'rgba(255,122,26,.12)',fill:true,tension:.3,pointRadius:4,pointHoverRadius:6,borderWidth:2},{label:'Tendance',data:trend,borderColor:'#64b5f6',borderDash:[6,5],pointRadius:0,fill:false,tension:0,borderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{labels:{color:'#d9dde5',usePointStyle:true,boxWidth:8}},tooltip:{callbacks:{label:c=>`${c.dataset.label} : ${c.raw} kg`}}},scales:{x:{ticks:{color:'#8a909c',maxRotation:0,autoSkip:true},grid:{display:false}},y:{beginAtZero:false,ticks:{color:'#8a909c',callback:v=>v+' kg'},grid:{color:'rgba(255,255,255,.07)'}}}}});
+  const delta=values[values.length-1]-values[0];
+  document.getElementById('progression-insight').textContent=`${values.length} séances analysées · ${delta>0?'+':''}${delta.toFixed(1)} kg entre le premier et le dernier point. La ligne bleue montre la tendance générale, pas une prédiction.`;
+}
+function objectifs(){try{return JSON.parse(localStorage.getItem(CLE_OBJECTIFS)||'[]')}catch(e){return[]}}
+function ajouterObjectif(){const nom=document.getElementById('goal-nom').value.trim(),cible=Number(document.getElementById('goal-cible').value);if(!nom||!(cible>0))return alert('Indique un exercice et une charge cible.');const l=objectifs();l.push({id:uid(),nom,cible});localStorage.setItem(CLE_OBJECTIFS,JSON.stringify(l));document.getElementById('goal-nom').value='';document.getElementById('goal-cible').value='';rendreObjectifs();}
+function rendreObjectifs(){const el=document.getElementById('objectifs-liste');if(!el)return;const l=objectifs();el.innerHTML=l.map(o=>{const best=Math.max(0,...donnees.filter(d=>d.exercice===o.nom).map(d=>Number(d.poids)||0)),pct=Math.min(100,Math.round(best/o.cible*100));return `<div class="goal-row"><div class="goal-top"><b>${o.nom}</b><span>${best} / ${o.cible} kg <button class="sec mini" onclick="supprimerObjectif('${o.id}')">×</button></span></div><div class="goal-track"><span style="width:${pct}%"></span></div><div class="mut">${pct>=100?'Objectif atteint 🎯':pct+'% du chemin'}</div></div>`;}).join('')||'<div class="mut">Ajoute un objectif pour suivre tes caps.</div>';}
+function supprimerObjectif(id){localStorage.setItem(CLE_OBJECTIFS,JSON.stringify(objectifs().filter(x=>x.id!==id)));rendreObjectifs();}
+function rendreCalendrier(){const el=document.getElementById('calendrier-muscu');if(!el)return;const now=new Date(),y=now.getFullYear(),m=now.getMonth(),first=new Date(y,m,1),days=new Date(y,m+1,0).getDate(),offset=(first.getDay()+6)%7,active=new Set(donnees.map(x=>x.date));const names=['L','M','M','J','V','S','D'];let out=names.map(x=>`<span>${x}</span>`).join('');for(let i=0;i<offset;i++)out+='<span></span>';for(let d=1;d<=days;d++){const dt=iso(new Date(y,m,d));out+=`<span class="${active.has(dt)?'active ':''}${d===now.getDate()?'today':''}">${d}</span>`;}el.innerHTML=`<div class="mut">${now.toLocaleDateString('fr-FR',{month:'long',year:'numeric'})}</div><div class="calendar-grid">${out}</div>`;}
+function rendreHallFame(){const el=document.getElementById('hall-fame');if(!el)return;const best={};donnees.forEach(d=>{const p=Number(d.poids)||0;if(p>0&&(!best[d.exercice]||p>best[d.exercice].poids))best[d.exercice]={poids:p,reps:Number(d.reps)||0,date:d.date};});const rows=Object.entries(best).sort((a,b)=>b[1].poids-a[1].poids).slice(0,6);el.innerHTML=rows.map(([n,x])=>`<div class="ligne"><span>${n}<div class="mut">${x.date}</div></span><b>${x.poids} kg × ${x.reps}</b></div>`).join('')||'<div class="mut">Tes records apparaîtront ici.</div>';}
+function rendreCoachDashboard(){const el=document.getElementById('coach-dashboard');if(!el)return;const now=new Date();const days=n=>{const d=new Date();d.setDate(d.getDate()-n);return iso(d);};const last7=donnees.filter(d=>d.date>=days(6));const last28=donnees.filter(d=>d.date>=days(27));const count7=new Set(last7.map(d=>d.date)).size;const vol7=last7.reduce((a,d)=>a+(Number(d.poids)||0)*(Number(d.reps)||0),0);const volPrev=donnees.filter(d=>d.date>=days(13)&&d.date<days(7)).reduce((a,d)=>a+(Number(d.poids)||0)*(Number(d.reps)||0),0);const pct=volPrev?Math.round((vol7-volPrev)/volPrev*100):null;const latest=[...donnees].sort((a,b)=>b.date.localeCompare(a.date))[0];const advice=[];if(!last28.length)advice.push(['Commence ton historique','Tes premières séances vont construire tes repères. Note tes charges et tes répétitions.']);else{if(count7===0)advice.push(['Reprise en douceur','Aucune série enregistrée sur les 7 derniers jours. Repars progressivement, sans chercher à rattraper le temps perdu.']);else advice.push(['Régularité',`${count7} jour(s) d’entraînement sur les 7 derniers jours.`]);if(pct!==null)advice.push(['Volume hebdomadaire',`${pct>=0?'+':''}${pct}% par rapport aux 7 jours précédents. Évite les hausses brutales si la récupération ne suit pas.`]);if(latest)advice.push(['Dernière activité',`${latest.exercice} · ${latest.date}. Garde une technique propre avant de chercher à charger davantage.`]);}
+  const tiles=`<div class="coach-grid"><div class="coach-tile"><div class="caption">JOURS ACTIFS · 7 J</div><div class="value">${count7}<small style="font-size:12px;color:var(--mut)"> / 7</small></div><div class="caption">Régularité récente</div></div><div class="coach-tile"><div class="caption">SÉRIES · 7 J</div><div class="value">${last7.length}</div><div class="caption">Séries enregistrées</div></div><div class="coach-tile"><div class="caption">VOLUME · 7 J</div><div class="value">${Math.round(vol7).toLocaleString('fr-FR')}</div><div class="caption">kg × répétitions (hors PDC)</div></div><div class="coach-tile"><div class="caption">EXERCICES SUIVIS</div><div class="value">${new Set(donnees.map(d=>d.exercice)).size}</div><div class="caption">Dans ton historique</div></div></div>`;
+  el.innerHTML=tiles+advice.map(([t,p])=>`<div class="coach-advice"><strong>${t}</strong><p>${p}</p></div>`).join('');
+}
+function rafraichirCoach(){rafraichirCoachBase();rendreRadar();rendreCoachDashboard();rendreObjectifs();rendreCalendrier();rendreHallFame();dessinerRadarMuscu();}
+
 // Démarrage après déclaration de toutes les fonctions et constantes.
 sauver();
 chargerSeance();
 rafraichirCoach();
 rendreSaisie();
 rendrePPL();
+remplirExosProgression();
+rendreObjectifs();
+rendreCalendrier();
+rendreHallFame();
 afficherChrono();
 </script>
 </body>
