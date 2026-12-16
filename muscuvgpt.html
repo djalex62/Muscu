@@ -200,6 +200,17 @@ header{display:flex;align-items:center;justify-content:flex-start;min-height:62p
 .splash-cta{max-width:270px;margin:0 auto;background:linear-gradient(100deg,#ff9a24,#ff6b0b);box-shadow:0 8px 24px rgba(255,122,26,.2);}
 @media(max-width:390px){.brand-logo{width:158px;height:38px;}#accueil{min-height:72vh;}}
 
+
+/* Illustrations anatomiques des exercices */
+.session-anatomy{display:flex;align-items:center;justify-content:center;gap:14px;margin:12px auto 14px;padding:10px 14px;max-width:330px;background:linear-gradient(135deg,rgba(255,255,255,.045),rgba(255,255,255,.015));border:1px solid rgba(255,255,255,.07);border-radius:16px}
+.session-anatomy svg{width:88px;height:112px;flex:0 0 88px;overflow:visible}
+.session-anatomy-copy{min-width:0;text-align:left}
+.session-anatomy-copy strong{display:block;color:#ff8a24;font-size:14px;letter-spacing:.2px}
+.session-anatomy-copy span{display:block;color:var(--mut);font-size:12px;line-height:1.35;margin-top:4px}
+.session-anatomy .body{fill:#343943;stroke:#626a77;stroke-width:1.5;stroke-linejoin:round}
+.session-anatomy .muscle{fill:#ff7a1a;stroke:#ffb15e;stroke-width:1.1;filter:drop-shadow(0 0 3px rgba(255,122,26,.42))}
+@media(max-width:390px){.session-anatomy{max-width:100%;margin:9px auto 11px;padding:8px 11px}.session-anatomy svg{width:76px;height:100px;flex-basis:76px}}
+
 </style>
 </head>
 <body>
@@ -1406,6 +1417,36 @@ function tracer(){
 
 
 
+
+// Illustration anatomique vectorielle : les zones orange correspondent aux muscles ciblés.
+function illustrationExo(nom){
+  const n=(nom||'').toLowerCase();
+  let cat=categorie(nom||'');
+  if(!cat){
+    if(/pec|chest|écarté|developpe couche|développé couché|pompe/.test(n))cat='pecs';
+    else if(/triceps|barre au front|extension poulie|dips/.test(n))cat='triceps';
+    else if(/curl|biceps/.test(n))cat='biceps';
+    else if(/dos|rowing|traction|tirage|pullover/.test(n))cat='dos';
+    else if(/épaule|epaul|militaire|élévation|elevation|oiseau/.test(n))cat='epaules';
+    else if(/squat|presse|leg|fente|ischio|mollet|soulevé de terre/.test(n))cat='jambes';
+  }
+  if(!cat)return '';
+  const back=cat==='dos'||cat==='triceps';
+  const labels={pecs:'Pectoraux',epaules:'Épaules',triceps:'Triceps',dos:'Dos',biceps:'Biceps',jambes:'Jambes'};
+  const frontBase=`<circle class="body" cx="90" cy="17" r="11"/><path class="body" d="M79 30 Q67 31 60 39 L48 47 L39 75 Q37 81 43 83 Q49 84 52 77 L64 55 L68 88 L62 126 L70 132 L76 103 L82 132 L98 132 L104 103 L110 132 L118 126 L112 88 L116 55 L128 77 Q131 84 137 83 Q143 81 141 75 L132 47 L120 39 Q113 31 101 30 Z"/><path class="body" d="M68 130 L83 130 L80 169 Q79 179 72 179 Q66 178 67 169 Z M97 130 L112 130 L113 169 Q114 178 108 179 Q101 179 100 169 Z"/><path class="body" d="M78 29 L102 29 L100 39 L80 39 Z"/>`;
+  const backBase=`<circle class="body" cx="90" cy="17" r="11"/><path class="body" d="M79 30 Q67 31 60 39 L48 47 L39 75 Q37 81 43 83 Q49 84 52 77 L64 55 L68 88 L62 126 L70 132 L76 103 L82 132 L98 132 L104 103 L110 132 L118 126 L112 88 L116 55 L128 77 Q131 84 137 83 Q143 81 141 75 L132 47 L120 39 Q113 31 101 30 Z"/><path class="body" d="M68 130 L83 130 L80 169 Q79 179 72 179 Q66 178 67 169 Z M97 130 L112 130 L113 169 Q114 178 108 179 Q101 178 100 169 Z"/>`;
+  const zones={
+    pecs:`<path class="muscle" d="M67 43 Q78 36 88 43 L87 62 Q76 66 66 56 Z M92 43 Q102 36 113 43 L114 56 Q104 66 93 62 Z"/>`,
+    epaules:`<path class="muscle" d="M61 39 Q68 33 76 37 L73 51 Q65 56 59 49 Z M104 37 Q112 33 119 39 L121 49 Q115 56 107 51 Z"/>`,
+    biceps:`<path class="muscle" d="M48 51 Q56 47 61 54 L54 75 Q48 80 44 74 Z M119 54 Q124 47 132 51 L136 74 Q132 80 126 75 Z"/>`,
+    triceps:`<path class="muscle" d="M45 51 Q52 47 59 53 L52 76 Q47 81 43 75 Z M121 53 Q128 47 135 51 L137 75 Q133 81 128 76 Z"/>`,
+    dos:`<path class="muscle" d="M69 39 Q78 34 88 40 L86 82 Q77 88 69 75 Z M92 40 Q102 34 111 39 L111 75 Q103 88 94 82 Z M83 40 L97 40 L96 102 L84 102 Z"/>`,
+    jambes:`<path class="muscle" d="M69 132 L82 132 L78 160 L69 161 Z M98 132 L111 132 L111 161 L102 160 Z M70 163 L79 163 L76 177 L69 177 Z M101 163 L110 163 L111 177 L104 177 Z"/>`
+  };
+  const extra=cat==='pecs'?'<path class="muscle" d="M76 65 Q90 70 104 65 L101 72 L79 72 Z" opacity=".55"/>':cat==='jambes'?'<path class="muscle" d="M83 132 L97 132 L96 158 L84 158 Z" opacity=".5"/>':'';
+  return `<div class="session-anatomy" aria-label="Muscles sollicités : ${labels[cat]}"><svg viewBox="0 0 180 190" role="img" aria-hidden="true">${back?backBase:frontBase}${zones[cat]||''}${extra}</svg><div class="session-anatomy-copy"><strong>${labels[cat]}</strong><span>Zone principalement sollicitée</span></div></div>`;
+}
+
 // Nouvelle interface de séance : un seul objectif visible à la fois.
 function rendrePPL(){
   const c=document.getElementById('ppl-contenu');
@@ -1439,7 +1480,7 @@ function rendrePPL(){
   const head=`<div class="session-head"><span class="session-pill">${seance.modeExpress?'⚡ EXPRESS':'SÉANCE GUIDÉE'}</span><span class="mut">${seance.i+1} / ${total}</span></div><div class="session-track"><span style="width:${progress}%"></span></div>`;
   if(seance.phase==='echauf'){
     const d=derniere(e.nom),suggest=d?Math.round(d.poids*.5/PAS)*PAS:0;
-    c.innerHTML=`${head}<div class="session-title">${e.nom}</div><div class="session-sub">${e.series} séries · ${e.fourchette} reps visées</div>
+    c.innerHTML=`${head}<div class="session-title">${e.nom}</div>${illustrationExo(e.nom)}<div class="session-sub">${e.series} séries · ${e.fourchette} reps visées</div>
       <div class="session-ref"><span>Échauffement</span><b>Facultatif</b></div>
       ${stepper({id:'f-reps',val:12,pasB:1,pasH:5,label:'Répétitions',dec:false})}
       ${stepper({id:'f-poids',val:suggest,pasB:2.5,pasH:5,label:'Charge (kg)',dec:true,pdc:true})}
@@ -1452,7 +1493,7 @@ function rendrePPL(){
     const last=hist[hist.length-1]||derniere(e.nom);
     const ref=referenceAvantAujourdhui(e.nom);
     const auto=seance.autoSuggestion;
-    c.innerHTML=`${head}<div class="session-title">${e.nom}</div><div class="session-sub">${e.fourchette} répétitions ciblées</div>
+    c.innerHTML=`${head}<div class="session-title">${e.nom}</div>${illustrationExo(e.nom)}<div class="session-sub">${e.fourchette} répétitions ciblées</div>
       <div class="session-ref"><span>${ref?'Dernière séance · '+ref.date:'Nouvel exercice'}</span><b>${ref?texteFantome(e.nom).replace('Fantôme · '+ref.date+' : ',''):'Ta référence commence ici'}</b></div>
       <div class="session-set"><strong>Série ${seance.k} <span style="color:var(--mut);font-weight:500">/ ${seance.n}</span></strong><span>${hist.length} validée${hist.length>1?'s':''} aujourd'hui</span></div>
       ${stepper({id:'f-reps',val:top,pasB:1,pasH:5,label:'Répétitions',dec:false})}
@@ -1464,7 +1505,7 @@ function rendrePPL(){
   }
   if(seance.phase==='bonus'){
     const ss=seriesDuJour(e.nom).filter(x=>!x.echauf),low=bornes(e.fourchette).low,manque=ss.some(x=>Number(x.reps)<low);
-    c.innerHTML=`${head}<div class="session-title">${e.nom}</div><div class="session-sub">${seance.n} séries terminées</div><div class="session-ref"><span>${manque?'Tu as été sous la cible':'Objectif atteint'}</span><b>${manque?'Optionnel':'Bien joué'}</b></div>
+    c.innerHTML=`${head}<div class="session-title">${e.nom}</div>${illustrationExo(e.nom)}<div class="session-sub">${seance.n} séries terminées</div><div class="session-ref"><span>${manque?'Tu as été sous la cible':'Objectif atteint'}</span><b>${manque?'Optionnel':'Bien joué'}</b></div>
       <button class="session-mainbtn" onclick="${manque?'faireDecharge()':'faireBonusIntelligent()'}">${manque?'Faire une dégressive':'Ajouter une série bonus'}</button>
       <div class="session-secondary"><button onclick="passerFinisher()">Passer à la suite</button><button onclick="quitter()">Quitter</button></div>`;
     return;
