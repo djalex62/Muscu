@@ -19,15 +19,15 @@ section.on{display:block}
 input,select{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--txt);font-size:16px;margin:6px 0;appearance:none}
 button{width:100%;padding:14px;border:0;border-radius:12px;background:var(--acc);color:#111;font-weight:700;font-size:16px;margin-top:8px;cursor:pointer}
 button.sec{background:var(--line);color:var(--txt)}
+button.mini{width:auto;padding:9px 11px;margin:0;font-size:14px}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);padding-bottom:env(safe-area-inset-bottom);border-top:1px solid var(--line)}
-nav button{width:20%;border-radius:0;background:none;color:var(--mut);font-size:12px;padding:12px 0;margin:0;font-weight:600}
+nav button{width:16.66%;border-radius:0;background:none;color:var(--mut);font-size:11px;padding:12px 0;margin:0;font-weight:600}
 nav button.on{color:var(--acc)}
 .ligne{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
 .mut{color:var(--mut);font-size:14px}
 .big{font-size:20px;font-weight:700;margin:8px 0 4px}
-label{font-size:13px;color:var(--mut)}
+label{font-size:13px;color:var(--mut);display:block;margin-top:8px}
 .msg{background:#1f2633;border-left:3px solid var(--acc);border-radius:10px;padding:12px;margin:12px 0;font-size:15px;line-height:1.45}
-.mini{width:auto;padding:8px 12px;margin:0;font-size:15px}
 .emo{font-size:44px;text-align:center;margin:6px 0}
 .petit-emo{font-size:20px;width:30px;text-align:center;flex-shrink:0}
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
@@ -40,21 +40,27 @@ label{font-size:13px;color:var(--mut)}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.72);display:flex;align-items:flex-end;justify-content:center;z-index:50}
 .sheet{background:var(--card);width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:18px 14px calc(18px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
 .stat{font-size:22px;font-weight:700}
+.stepper{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;margin:6px 0}
+.valeur{min-width:84px;text-align:center;font-size:26px;font-weight:700;padding:6px 4px}
+details summary{cursor:pointer;padding:6px 0;list-style:none}
+details summary::-webkit-details-marker{display:none}
+details[open] summary{margin-bottom:6px}
 </style>
 </head>
 <body>
 <header>Ma muscu</header>
 <main>
 
-<section id="saisie" class="on">
+<section id="ppl">
+  <div class="card" id="ppl-contenu"></div>
+</section>
+
+<section id="saisie">
   <div class="card">
     <label>Exercice</label>
     <input id="s-exo" list="liste-exos" placeholder="Ex. Développé couché">
     <datalist id="liste-exos"></datalist>
-    <label>Répétitions</label>
-    <input id="s-reps" type="number" inputmode="numeric" placeholder="Ex. 8">
-    <label>Poids en kg (vide si poids de corps)</label>
-    <input id="s-poids" type="text" inputmode="decimal" placeholder="Ex. 80">
+    <div id="saisie-steppers"></div>
     <button onclick="ajouterSerie()">Ajouter la série</button>
   </div>
   <div class="card">
@@ -63,17 +69,29 @@ label{font-size:13px;color:var(--mut)}
   </div>
 </section>
 
-<section id="ppl">
-  <div class="card" id="ppl-contenu"></div>
-</section>
-
 <section id="historique">
-  <div class="card"><div id="liste-histo"></div></div>
+  <div class="card">
+    <div class="big" style="font-size:16px">Séances</div>
+    <div id="liste-histo"></div>
+  </div>
+  <div class="card">
+    <div class="big" style="font-size:16px">Cardio</div>
+    <div id="liste-cardio"></div>
+    <button class="sec" onclick="ouvrirCardio()">+ Ajouter du cardio</button>
+  </div>
   <div class="card">
     <button class="sec" onclick="exporter()">Exporter une sauvegarde (JSON)</button>
-    <label style="display:block;margin-top:12px">Importer un CSV ou une sauvegarde JSON</label>
+    <label>Importer un CSV ou une sauvegarde JSON</label>
     <input type="file" accept=".csv,.json" onchange="importer(event)">
     <div class="mut">L'import remplace les données actuelles. Exporte avant.</div>
+  </div>
+</section>
+
+<section id="poids">
+  <div class="card" id="poids-saisie"></div>
+  <div class="card">
+    <canvas id="graph-poids" height="240"></canvas>
+    <div id="liste-poids" style="margin-top:10px"></div>
   </div>
 </section>
 
@@ -103,9 +121,10 @@ label{font-size:13px;color:var(--mut)}
 </div>
 
 <nav>
-  <button class="on" onclick="onglet('saisie',this)">Saisie</button>
-  <button onclick="onglet('ppl',this)">Séance</button>
+  <button class="on" onclick="onglet('ppl',this)">Séance</button>
+  <button onclick="onglet('saisie',this)">Saisie</button>
   <button onclick="onglet('historique',this)">Historique</button>
+  <button onclick="onglet('poids',this)">Poids</button>
   <button onclick="onglet('progression',this)">Progression</button>
   <button onclick="onglet('coach',this)">Coach</button>
 </nav>
@@ -117,7 +136,9 @@ const CLE_MSG = 'msg-vus';
 const CLE_RESSENTI = 'ressentis';
 const PAS = 2.5;
 let donnees = JSON.parse(localStorage.getItem(CLE) || '[]');
-let chart = null;
+let cardio = JSON.parse(localStorage.getItem('cardio') || '[]');
+let suivi = JSON.parse(localStorage.getItem('suivi-poids') || '[]');
+let chart = null, chartPoids = null;
 
 // ================== BANQUE ==================
 const BANQUE = {
@@ -140,6 +161,7 @@ const TRAME = {
 };
 const GROUPE = { pecs: 'push', epaules: 'push', triceps: 'push', dos: 'pull', biceps: 'pull', jambes: 'leg' };
 const LIB = { push: 'Push', pull: 'Pull', leg: 'Legs', plaisir: 'Séance plaisir' };
+const MET = { 'Tapis course': 9, 'Tapis marche': 3.5, 'Vélo': 7, 'Rameur': 7, 'Elliptique': 5, 'Autre': 5 };
 
 const MESSAGES = [
   "Série validée. Le muscle retient exactement ce que tu lui imposes.",
@@ -183,9 +205,8 @@ const debutSemaine = () => {
   d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
   return iso(d);
 };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const moy = a => a.reduce((x, y) => x + y, 0) / a.length;
-const sauver = () => localStorage.setItem(CLE, JSON.stringify(donnees));
-const exos = () => [...new Set(donnees.map(d => d.exercice))].sort((a, b) => a.localeCompare('fr'));
 const arrondi = v => Math.round(v / PAS) * PAS;
 const sortie = t => document.getElementById('c-reponse').textContent = t;
 const estPoly = n => POLY.some(p => p.toLowerCase() === n.toLowerCase());
@@ -194,9 +215,269 @@ const bornes = f => {
   const n = (f.match(/\d+/g) || []).map(Number);
   return { low: n[0] || 6, top: n[n.length - 1] || 10 };
 };
-const poidsCorps = () => parseFloat(localStorage.getItem('poids-corps')) || 75;
-const savePC = v => localStorage.setItem('poids-corps', v);
+const exos = () => [...new Set(donnees.map(d => d.exercice))].sort((a, b) => a.localeCompare('fr'));
 
+function sauver() { localStorage.setItem(CLE, JSON.stringify(donnees)); }
+function sauverCardio() { localStorage.setItem('cardio', JSON.stringify(cardio)); }
+function sauverSuivi() { localStorage.setItem('suivi-poids', JSON.stringify(suivi)); }
+
+// Assigne un id aux anciennes entrées (sans id)
+donnees.forEach(d => { if (!d.id) d.id = uid(); });
+cardio.forEach(c => { if (!c.id) c.id = uid(); });
+suivi.forEach(p => { if (!p.id) p.id = uid(); });
+
+// Poids de corps : dernière pesée, sinon 75 kg
+function poidsCorps() {
+  if (!suivi.length) return 75;
+  const s = [...suivi].sort((a, b) => a.date.localeCompare(b.date));
+  return s[s.length - 1].kg;
+}
+
+// ================== STEPPERS (+ / - / ±5) ==================
+function affiche(v, dec) {
+  if (v === null || v === undefined || v === '') return 'PDC';
+  return dec ? (Number.isInteger(v) ? String(v) : v.toFixed(1)) : String(Math.round(v));
+}
+function stepper({ id, val, pasB, pasH, label, dec, pdc }) {
+  const v = (val === null || val === undefined) ? '' : val;
+  return `
+    ${label ? `<label>${label}</label>` : ''}
+    <div class="stepper">
+      <button class="sec mini" onclick="ajuster('${id}',-${pasH})">−${pasH}</button>
+      <button class="sec mini" onclick="ajuster('${id}',-${pasB})">−${pasB}</button>
+      <span class="valeur" id="${id}" data-dec="${dec ? 1 : 0}" data-v="${v}">${affiche(v === '' ? null : v, dec)}</span>
+      <button class="sec mini" onclick="ajuster('${id}',${pasB})">+${pasB}</button>
+      <button class="sec mini" onclick="ajuster('${id}',${pasH})">+${pasH}</button>
+    </div>
+    ${pdc ? `<div style="text-align:center"><button class="sec mini" onclick="setVal('${id}',null)">Poids de corps (PDC)</button></div>` : ''}`;
+}
+function getVal(id) {
+  const el = document.getElementById(id);
+  const v = el.dataset.v;
+  return (v === '' || v === undefined) ? null : parseFloat(v);
+}
+function setVal(id, v) {
+  const el = document.getElementById(id);
+  const dec = el.dataset.dec === '1';
+  el.dataset.v = (v === null || v === undefined) ? '' : String(v);
+  el.textContent = affiche(v, dec);
+}
+function ajuster(id, delta) {
+  const el = document.getElementById(id);
+  const dec = el.dataset.dec === '1';
+  let v = (getVal(id) ?? 0) + delta;
+  v = Math.max(0, Math.round(v * 10) / 10);
+  if (!dec) v = Math.round(v);
+  setVal(id, v);
+}
+
+// ================== NAVIGATION ==================
+function onglet(id, btn) {
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === id));
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b === btn));
+  if (id === 'saisie') rendreSaisie();
+  if (id === 'historique') rafraichirHisto();
+  if (id === 'poids') rendrePoids();
+  if (id === 'progression') tracer();
+  if (id === 'ppl') rendrePPL();
+  if (id === 'coach') rafraichirCoach();
+}
+
+function rafraichirCoach() {
+  const liste = exos();
+  ['c-exo', 'p-exo'].forEach(id => {
+    const sel = document.getElementById(id);
+    const v = sel.value;
+    sel.innerHTML = liste.map(e => `<option>${e}</option>`).join('');
+    if (liste.includes(v)) sel.value = v;
+  });
+  document.getElementById('liste-exos').innerHTML = liste.map(e => `<option value="${e}">`).join('');
+}
+
+function rendreSaisie() {
+  document.getElementById('saisie-steppers').innerHTML =
+    stepper({ id: 's-reps', val: 8, pasB: 1, pasH: 5, label: 'Répétitions', dec: false }) +
+    stepper({ id: 's-poids', val: 0, pasB: 2.5, pasH: 5, label: 'Poids (kg)', dec: true, pdc: true });
+  rafraichirCoach();
+  const jour = donnees.filter(d => d.date === aujourdhui());
+  document.getElementById('du-jour').innerHTML = jour.length
+    ? jour.map(d => `<div class="ligne"><span>${d.exercice}</span><span>${d.reps} × ${affiche(d.poids, true)}${d.poids ? ' kg' : ''}</span></div>`).join('')
+    : '<div class="mut">Aucune série saisie aujourd\'hui</div>';
+}
+
+function ajouterSerie() {
+  const exercice = document.getElementById('s-exo').value.trim();
+  const reps = getVal('s-reps');
+  const poids = getVal('s-poids');
+  if (!exercice || !(reps > 0)) return alert('Exercice et répétitions requis');
+  donnees.push({ id: uid(), date: aujourdhui(), exercice, reps, poids });
+  sauver();
+  rendreSaisie();
+  document.getElementById('s-exo').value = '';
+}
+
+// ================== HISTORIQUE (édition / suppression) ==================
+function rafraichirHisto() {
+  const dates = [...new Set(donnees.map(d => d.date))].sort().reverse();
+  document.getElementById('liste-histo').innerHTML = dates.slice(0, 60).map(dt => {
+    const s = donnees.filter(d => d.date === dt);
+    const lignes = s.map(d => `
+      <div class="ligne">
+        <div>
+          <div>${d.exercice}${d.echauf ? ' <span class="mut">(échauffement)</span>' : ''}</div>
+          <div class="mut">${d.reps} × ${affiche(d.poids, true)}${d.poids ? ' kg' : ''}</div>
+        </div>
+        <div style="display:flex;gap:6px">
+          <button class="sec mini" onclick="editerSerie('${d.id}')">✏️</button>
+          <button class="sec mini" onclick="supprimerSerie('${d.id}')">🗑️</button>
+        </div>
+      </div>`).join('');
+    return `<details style="border-bottom:1px solid var(--line)">
+      <summary><b>${dt}</b> <span class="mut">${s.length} séries</span></summary>
+      ${lignes}
+      <button class="sec" onclick="supprimerJour('${dt}')">Supprimer toute cette séance</button>
+    </details>`;
+  }).join('') || '<div class="mut">Pas encore de séance</div>';
+
+  const cs = [...cardio].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 40);
+  document.getElementById('liste-cardio').innerHTML = cs.map(c => `
+    <div class="ligne">
+      <div>
+        <div>${c.type}</div>
+        <div class="mut">${c.date} · ${c.minutes} min · ≈ ${c.kcal} kcal</div>
+      </div>
+      <div style="display:flex;gap:6px">
+        <button class="sec mini" onclick="ouvrirCardio('${c.id}')">✏️</button>
+        <button class="sec mini" onclick="supprimerCardio('${c.id}')">🗑️</button>
+      </div>
+    </div>`).join('') || '<div class="mut">Aucun cardio enregistré</div>';
+}
+
+function ouvrirModal(html) {
+  document.getElementById('modal-contenu').innerHTML = html;
+  document.getElementById('modal').style.display = 'flex';
+}
+function fermerModal() {
+  document.getElementById('modal').style.display = 'none';
+}
+
+function editerSerie(id) {
+  const d = donnees.find(x => x.id === id);
+  if (!d) return;
+  ouvrirModal(`
+    <div class="big">Modifier la série</div>
+    <label>Exercice</label>
+    <input id="m-nom" value="${d.exercice}">
+    ${stepper({ id: 'm-reps', val: d.reps, pasB: 1, pasH: 5, label: 'Répétitions', dec: false })}
+    ${stepper({ id: 'm-poids', val: d.poids, pasB: 2.5, pasH: 5, label: 'Poids (kg)', dec: true, pdc: true })}
+    <button onclick="sauverEdition('${id}')">Enregistrer</button>
+    <button class="sec" onclick="supprimerSerie('${id}')">Supprimer cette série</button>
+    <button class="sec" onclick="fermerModal()">Annuler</button>`);
+}
+function sauverEdition(id) {
+  const d = donnees.find(x => x.id === id);
+  if (!d) return;
+  const nom = document.getElementById('m-nom').value.trim();
+  if (nom) d.exercice = nom;
+  d.reps = getVal('m-reps');
+  d.poids = getVal('m-poids');
+  sauver();
+  fermerModal();
+  rafraichirHisto();
+  rafraichirCoach();
+}
+function supprimerSerie(id) {
+  if (!confirm('Supprimer cette série ?')) return;
+  donnees = donnees.filter(x => x.id !== id);
+  sauver();
+  fermerModal();
+  rafraichirHisto();
+}
+function supprimerJour(dt) {
+  if (!confirm('Supprimer toute la séance du ' + dt + ' ?')) return;
+  donnees = donnees.filter(x => x.date !== dt);
+  sauver();
+  rafraichirHisto();
+}
+
+// ================== CARDIO ==================
+function ouvrirCardio(id) {
+  const c = id ? cardio.find(x => x.id === id) : null;
+  const type = c ? c.type : 'Tapis course';
+  const minutes = c ? c.minutes : 30;
+  const options = Object.keys(MET).map(t => `<option ${t === type ? 'selected' : ''}>${t}</option>`).join('');
+  ouvrirModal(`
+    <div class="big">${c ? 'Modifier le cardio' : 'Ajouter du cardio'}</div>
+    <label>Type</label>
+    <select id="c-type">${options}</select>
+    ${stepper({ id: 'c-min', val: minutes, pasB: 1, pasH: 5, label: 'Durée (minutes)', dec: false })}
+    <div class="mut" style="text-align:center">Calories estimées avec ton poids de corps : ${poidsCorps()} kg</div>
+    <button onclick="sauverCardio2('${id || ''}')">Enregistrer</button>
+    ${c ? `<button class="sec" onclick="supprimerCardio('${id}')">Supprimer</button>` : ''}
+    <button class="sec" onclick="fermerModal()">Annuler</button>`);
+}
+function sauverCardio2(id) {
+  const type = document.getElementById('c-type').value;
+  const minutes = getVal('c-min');
+  if (!(minutes > 0)) return alert('Durée requise');
+  const kcal = Math.round(MET[type] * poidsCorps() * minutes / 60);
+  if (id) {
+    const c = cardio.find(x => x.id === id);
+    Object.assign(c, { type, minutes, kcal });
+  } else {
+    cardio.push({ id: uid(), date: aujourdhui(), type, minutes, kcal });
+  }
+  sauverCardio();
+  fermerModal();
+  rafraichirHisto();
+}
+function supprimerCardio(id) {
+  if (!confirm('Supprimer ce cardio ?')) return;
+  cardio = cardio.filter(x => x.id !== id);
+  sauverCardio();
+  fermerModal();
+  rafraichirHisto();
+}
+
+// ================== POIDS ==================
+function rendrePoids() {
+  const last = poidsCorps();
+  document.getElementById('poids-saisie').innerHTML = `
+    <div class="big" style="font-size:16px">Mon poids aujourd'hui</div>
+    ${stepper({ id: 'p-kg', val: last, pasB: 0.1, pasH: 1, label: 'Poids (kg)', dec: true })}
+    <button onclick="enregistrerPoids()">Enregistrer ma pesée</button>`;
+  const triees = [...suivi].sort((a, b) => a.date.localeCompare(b.date));
+  const dates = triees.map(p => p.date.slice(8) + '/' + p.date.slice(5, 7));
+  if (chartPoids) chartPoids.destroy();
+  chartPoids = new Chart(document.getElementById('graph-poids'), {
+    type: 'line',
+    data: { labels: dates, datasets: [{ label: 'Poids (kg)', data: triees.map(p => p.kg), borderColor: '#ff7a1a', backgroundColor: '#ff7a1a', tension: 0.25 }] },
+    options: {
+      plugins: { legend: { labels: { color: '#eef0f3' } } },
+      scales: { x: { ticks: { color: '#8a909c', maxRotation: 45 } }, y: { ticks: { color: '#8a909c' } } }
+    }
+  });
+  document.getElementById('liste-poids').innerHTML = [...triees].reverse().slice(0, 40).map(p => `
+    <div class="ligne"><span>${p.date}</span><span>${p.kg} kg
+      <button class="sec mini" onclick="supprimerPoids('${p.id}')">🗑️</button></span></div>`).join('')
+    || '<div class="mut">Aucune pesée enregistrée</div>';
+}
+function enregistrerPoids() {
+  const kg = getVal('p-kg');
+  if (!(kg > 0)) return alert('Poids requis');
+  suivi = suivi.filter(p => p.date !== aujourdhui());
+  suivi.push({ id: uid(), date: aujourdhui(), kg });
+  sauverSuivi();
+  rendrePoids();
+}
+function supprimerPoids(id) {
+  if (!confirm('Supprimer cette pesée ?')) return;
+  suivi = suivi.filter(p => p.id !== id);
+  sauverSuivi();
+  rendrePoids();
+}
+
+// ================== CONSTRUCTION DES SÉANCES ==================
 function categorie(nom) {
   const n = nom.trim().toLowerCase();
   for (const c in BANQUE) if (BANQUE[c].some(x => x.toLowerCase() === n)) return c;
@@ -206,11 +487,14 @@ function tirer(cat, deja) {
   const pool = BANQUE[cat].filter(n => !deja.some(x => x.toLowerCase() === n.toLowerCase()));
   return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
 }
-// Séries de travail uniquement (sans échauffement), par exercice
+function trier(lignes) {
+  return [...lignes].sort((a, b) =>
+    (estPoly(a.nom) ? 0 : 1) - (estPoly(b.nom) ? 0 : 1) || ZONE_ORDRE[a.cat] - ZONE_ORDRE[b.cat]
+  );
+}
 function seriesDe(nom) {
   return donnees.filter(d => d.exercice.toLowerCase() === nom.toLowerCase() && d.poids && !d.echauf);
 }
-// Historique par séance : [{date, series:[{reps,poids}]}], du plus ancien au plus récent
 function sessionsOf(nom) {
   const g = {};
   seriesDe(nom).forEach(d => { (g[d.date] ??= []).push({ reps: d.reps, poids: d.poids }); });
@@ -231,66 +515,6 @@ function favori() {
   });
   const top = Object.entries(compte).sort((a, b) => b[1] - a[1])[0];
   return top ? top[0] : null;
-}
-function msgSuivant() {
-  let vus = JSON.parse(localStorage.getItem(CLE_MSG) || '[]');
-  let libres = MESSAGES.map((_, i) => i).filter(i => !vus.includes(i));
-  if (!libres.length) { vus = []; libres = MESSAGES.map((_, i) => i); }
-  const i = libres[Math.floor(Math.random() * libres.length)];
-  vus.push(i);
-  localStorage.setItem(CLE_MSG, JSON.stringify(vus));
-  return MESSAGES[i];
-}
-
-// ================== NAVIGATION ==================
-function onglet(id, btn) {
-  document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === id));
-  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b === btn));
-  rafraichir();
-  if (id === 'progression') tracer();
-  if (id === 'ppl') rendrePPL();
-}
-
-function rafraichir() {
-  const liste = exos();
-  document.getElementById('liste-exos').innerHTML = liste.map(e => `<option value="${e}">`).join('');
-  ['p-exo', 'c-exo'].forEach(id => {
-    const sel = document.getElementById(id);
-    const v = sel.value;
-    sel.innerHTML = liste.map(e => `<option>${e}</option>`).join('');
-    if (liste.includes(v)) sel.value = v;
-  });
-  const jour = donnees.filter(d => d.date === aujourdhui());
-  document.getElementById('du-jour').innerHTML = jour.length
-    ? jour.map(d => `<div class="ligne"><span>${d.exercice}</span><span>${d.reps} × ${d.poids ?? 'PDC'}${d.poids ? ' kg' : ''}</span></div>`).join('')
-    : '<div class="mut">Aucune série saisie aujourd\'hui</div>';
-  const dates = [...new Set(donnees.map(d => d.date))].sort().reverse();
-  document.getElementById('liste-histo').innerHTML = dates.slice(0, 80).map(dt => {
-    const s = donnees.filter(d => d.date === dt);
-    const ex = [...new Set(s.map(x => x.exercice))].join(', ');
-    return `<div class="ligne"><span>${dt}</span><span class="mut">${s.length} séries</span></div>
-            <div class="mut" style="padding-bottom:10px">${ex}</div>`;
-  }).join('') || '<div class="mut">Pas encore de séance</div>';
-}
-
-function ajouterSerie() {
-  const exercice = document.getElementById('s-exo').value.trim();
-  const reps = parseInt(document.getElementById('s-reps').value);
-  const brut = document.getElementById('s-poids').value.replace(',', '.').trim();
-  const poids = brut === '' ? null : parseFloat(brut);
-  if (!exercice || !reps) return alert('Exercice et répétitions requis');
-  donnees.push({ date: aujourdhui(), exercice, reps, poids });
-  sauver();
-  document.getElementById('s-reps').value = '';
-  document.getElementById('s-poids').value = '';
-  rafraichir();
-}
-
-// ================== CONSTRUCTION DES SÉANCES ==================
-function trier(lignes) {
-  return [...lignes].sort((a, b) =>
-    (estPoly(a.nom) ? 0 : 1) - (estPoly(b.nom) ? 0 : 1) || ZONE_ORDRE[a.cat] - ZONE_ORDRE[b.cat]
-  );
 }
 function construire(type) {
   let lignes = [];
@@ -326,6 +550,15 @@ function faitCetteSemaine() {
 function prochainType(fait) {
   return ['push', 'pull', 'leg'].find(t => !fait[t]) || 'plaisir';
 }
+function msgSuivant() {
+  let vus = JSON.parse(localStorage.getItem(CLE_MSG) || '[]');
+  let libres = MESSAGES.map((_, i) => i).filter(i => !vus.includes(i));
+  if (!libres.length) { vus = []; libres = MESSAGES.map((_, i) => i); }
+  const i = libres[Math.floor(Math.random() * libres.length)];
+  vus.push(i);
+  localStorage.setItem(CLE_MSG, JSON.stringify(vus));
+  return MESSAGES[i];
+}
 
 // ================== CONSEIL DE COACH PAR EXERCICE ==================
 function conseilExo(nom, fourchette) {
@@ -348,30 +581,20 @@ function conseilExo(nom, fourchette) {
   const r1 = p1.series.filter(s => s.poids === W1).map(s => s.reps);
   const avg1 = moy(r1);
 
-  if (W0 > W1) {
-    return `Tu viens de monter à ${W0} kg. Ma proposition : reste à ${W0} kg la prochaine fois et vise ${minR + 1} reps, le temps que la charge se stabilise.`;
-  }
-  if (avg0 < avg1 - 1.5) {
-    return `Tes reps ont baissé (${Math.round(avg1)} → ${Math.round(avg0)} à ${W0} kg). Ma proposition : reprends ${W0} kg, vise ${Math.round(avg1)} reps, et soigne ta récupération (sommeil, repas).`;
-  }
-  if (minR >= top) {
-    return `Tu as tenu ${top} reps sur toutes tes séries à ${W0} kg. Ma proposition : passe à ${arrondi(W0 + PAS)} kg la prochaine fois et vise ${low} reps.`;
-  }
+  if (W0 > W1) return `Tu viens de monter à ${W0} kg. Ma proposition : reste à ${W0} kg la prochaine fois et vise ${minR + 1} reps, le temps que la charge se stabilise.`;
+  if (avg0 < avg1 - 1.5) return `Tes reps ont baissé (${Math.round(avg1)} → ${Math.round(avg0)} à ${W0} kg). Ma proposition : reprends ${W0} kg, vise ${Math.round(avg1)} reps, et soigne ta récupération (sommeil, repas).`;
+  if (minR >= top) return `Tu as tenu ${top} reps sur toutes tes séries à ${W0} kg. Ma proposition : passe à ${arrondi(W0 + PAS)} kg la prochaine fois et vise ${low} reps.`;
   const progression = avg0 > avg1 + 0.5;
   if (progression && maxR < top) {
     const nb = r0.filter(r => r === maxR).length;
-    if (nb >= 2) {
-      return `Tu viens de passer à ${maxR} reps sur ${nb} séries. Ma proposition : la prochaine fois, fais 3 × ${maxR} à ${W0} kg. Consolide avant de viser plus haut.`;
-    }
+    if (nb >= 2) return `Tu viens de passer à ${maxR} reps sur ${nb} séries. Ma proposition : la prochaine fois, fais 3 × ${maxR} à ${W0} kg. Consolide avant de viser plus haut.`;
   }
-  if (progression) {
-    return `Ta progression est récente. Ma proposition : la prochaine fois, refais exactement pareil, ${W0} kg pour ${minR}-${maxR} reps.`;
-  }
+  if (progression) return `Ta progression est récente. Ma proposition : la prochaine fois, refais exactement pareil, ${W0} kg pour ${minR}-${maxR} reps.`;
   return `À ${W0} kg tu as fait ${r0.join(', ')} reps. Ma proposition : la prochaine fois, tente ${minR + 1} reps sur chaque série, même charge.`;
 }
 
 // ================== SÉANCE GUIDÉE ==================
-let choixA = null, choixB = null;  // les deux propositions de la modale
+let choixA = null, choixB = null;
 let pplForce = null;
 let seance = null;
 
@@ -387,14 +610,13 @@ function forcer(t) {
   rendrePPL();
 }
 
-// Modale : deux propositions, la gauche étant mon conseil
 function ouvrirChoix() {
   const A = pplForce || prochainType(faitCetteSemaine());
   const B = A === 'plaisir' ? 'push' : 'plaisir';
   choixA = { type: A, lignes: construire(A) };
   choixB = { type: B, lignes: construire(B) };
   const liste = c => c.lignes.map(l => `<div class="ex"><span class="petit-emo">${ICONE[l.cat]}</span><span>${l.nom}</span></div>`).join('');
-  document.getElementById('modal-contenu').innerHTML = `
+  ouvrirModal(`
     <div class="big">Ta séance du jour</div>
     <div class="mut">Choisis ce qui te tente. Je te conseille la première.</div>
     <div class="duo">
@@ -411,18 +633,11 @@ function ouvrirChoix() {
         <button class="sec" onclick="choisir('B')">Celle-là</button>
       </div>
     </div>
-    <button class="sec" onclick="fermerModal()">Plus tard</button>`;
-  document.getElementById('modal').style.display = 'flex';
-}
-function fermerModal() {
-  document.getElementById('modal').style.display = 'none';
+    <button class="sec" onclick="fermerModal()">Plus tard</button>`);
 }
 function choisir(x) {
   const c = x === 'A' ? choixA : choixB;
-  seance = {
-    type: c.type, ex: c.lignes, i: 0, phase: 'echauf',
-    k: 1, n: c.lignes[0].series, msg: '', compte: 0
-  };
+  seance = { type: c.type, ex: c.lignes, i: 0, phase: 'echauf', k: 1, n: c.lignes[0].series, msg: '', compte: 0 };
   fermerModal();
   sauverSeance();
   rendrePPL();
@@ -441,12 +656,10 @@ function terminer() {
 }
 
 function lireChamps() {
-  const reps = parseInt(document.getElementById('f-reps').value);
-  const brut = document.getElementById('f-poids').value.replace(',', '.').trim();
-  return { reps, poids: brut === '' ? null : parseFloat(brut) };
+  return { reps: getVal('f-reps'), poids: getVal('f-poids') };
 }
 function enregistrer(nom, reps, poids, echauf) {
-  const entree = { date: aujourdhui(), exercice: nom, reps, poids };
+  const entree = { id: uid(), date: aujourdhui(), exercice: nom, reps, poids };
   if (echauf) entree.echauf = true;
   donnees.push(entree);
   sauver();
@@ -515,21 +728,26 @@ function remplacer() {
     rendrePPL();
   }
 }
-
 function seriesDuJour(nom) {
   return donnees.filter(d => d.date === aujourdhui() && !d.echauf && d.exercice.toLowerCase() === nom.toLowerCase());
 }
 
-// ----- Bilan de séance : stats théoriques -----
+// ----- Bilan : stats théoriques (muscu + cardio du jour) -----
 function statsSeance() {
   const noms = seance.ex.map(e => e.nom.toLowerCase());
   const series = donnees.filter(d => d.date === aujourdhui() && !d.echauf && d.poids && noms.includes(d.exercice.toLowerCase()));
   const volume = series.reduce((s, d) => s + d.reps * d.poids, 0);
   const sets = series.length;
-  const minutes = Math.round(sets * 2.5);
-  const kcal = Math.round(5 * poidsCorps() * (minutes / 60));
-  const gras = Math.round(kcal / 7.7);
-  return { volume: Math.round(volume), sets, minutes, kcal, gras };
+  const minutesMuscu = Math.round(sets * 2.5);
+  const kcalMuscu = Math.round(5 * poidsCorps() * (minutesMuscu / 60));
+  const cardioJour = cardio.filter(c => c.date === aujourdhui());
+  const kcalCardio = cardioJour.reduce((s, c) => s + c.kcal, 0);
+  const minutesCardio = cardioJour.reduce((s, c) => s + c.minutes, 0);
+  const kcal = kcalMuscu + kcalCardio;
+  return {
+    volume: Math.round(volume), sets, minutes: minutesMuscu + minutesCardio,
+    kcal, kcalMuscu, kcalCardio, gras: Math.round(kcal / 7.7)
+  };
 }
 function progressionExo(nom) {
   const hs = sessionsOf(nom);
@@ -549,12 +767,12 @@ function progressionExo(nom) {
 // ----- Rendu -----
 function ecranChoix() {
   const fait = faitCetteSemaine();
-  const titre = pplForce ? LIB[pplForce] : 'Auto';
   return `
     <div class="mut">Cette semaine : ${['push', 'pull', 'leg'].map(t => `${LIB[t]} ${fait[t] ? '✓' : '–'}`).join(' · ')}</div>
     <div class="big">Prêt à t'entraîner ?</div>
-    <div class="mut">Mode de choix : ${titre}</div>
+    <div class="mut">Mode de choix : ${pplForce ? LIB[pplForce] : 'Auto'}</div>
     <button onclick="ouvrirChoix()">Démarrer la séance</button>
+    <button class="sec" onclick="ouvrirCardio()">+ Ajouter du cardio</button>
     <div class="mut" style="margin:14px 0 4px">Forcer la séance du jour</div>
     <div class="trio">
       <button class="sec" onclick="forcer('push')">Push</button>
@@ -576,17 +794,15 @@ function rendrePPL() {
 
   if (seance.phase === 'echauf') {
     const d = derniere(e.nom);
-    const suggere = d ? Math.round(d.poids * 0.5 / PAS) * PAS : '';
+    const suggere = d ? Math.round(d.poids * 0.5 / PAS) * PAS : 0;
     c.innerHTML = `
       <div class="mut">Exercice ${seance.i + 1} sur ${total}</div>
       <div class="emo">${ICONE[e.cat]}</div>
       <div class="big" style="text-align:center">${e.nom}</div>
       <div class="mut" style="text-align:center">Objectif : ${e.series} × ${e.fourchette}${d ? ` · dernière fois ${d.poids} kg` : ''}</div>
       <div class="msg">Échauffement facultatif : une série légère avant de commencer.</div>
-      <label>Répétitions</label>
-      <input id="f-reps" type="number" inputmode="numeric" placeholder="Ex. 12">
-      <label>Poids (kg)</label>
-      <input id="f-poids" type="text" inputmode="decimal" value="${suggere}">
+      ${stepper({ id: 'f-reps', val: 12, pasB: 1, pasH: 5, label: 'Répétitions', dec: false })}
+      ${stepper({ id: 'f-poids', val: suggere, pasB: 2.5, pasH: 5, label: 'Poids (kg)', dec: true, pdc: true })}
       <button onclick="validerEchauf()">Valider l'échauffement</button>
       <button class="sec" onclick="passerEchauf()">Passer l'échauffement</button>
       <button class="sec" onclick="remplacer()">Remplacer cet exercice</button>
@@ -609,7 +825,7 @@ function rendrePPL() {
 
   if (seance.phase === 'bilan') {
     const faites = seriesDuJour(e.nom);
-    const lignes = faites.map((s, i) => `<div class="ligne"><span>Série ${i + 1}</span><span>${s.reps} × ${s.poids ?? 'PDC'}${s.poids ? ' kg' : ''}</span></div>`).join('');
+    const lignes = faites.map((s, i) => `<div class="ligne"><span>Série ${i + 1}</span><span>${s.reps} × ${affiche(s.poids, true)}${s.poids ? ' kg' : ''}</span></div>`).join('');
     c.innerHTML = `
       <div class="mut">Bilan · ${e.nom}</div>
       <div class="emo">${ICONE[e.cat]}</div>
@@ -621,16 +837,15 @@ function rendrePPL() {
 
   // phase travail
   const d = derniere(e.nom);
+  const top = bornes(e.fourchette).top;
   c.innerHTML = `
     <div class="mut">Exercice ${seance.i + 1} sur ${total} · Série ${seance.k} sur ${seance.n}</div>
     <div class="emo">${ICONE[e.cat]}</div>
     <div class="big" style="text-align:center">${e.nom}</div>
     <div class="mut" style="text-align:center">Objectif : ${e.fourchette} reps</div>
     ${seance.msg ? `<div class="msg">${seance.msg}</div>` : ''}
-    <label>Répétitions</label>
-    <input id="f-reps" type="number" inputmode="numeric" placeholder="Objectif ${e.fourchette}">
-    <label>Poids (kg)</label>
-    <input id="f-poids" type="text" inputmode="decimal" value="${d ? d.poids : ''}">
+    ${stepper({ id: 'f-reps', val: top, pasB: 1, pasH: 5, label: 'Répétitions', dec: false })}
+    ${stepper({ id: 'f-poids', val: d ? d.poids : 0, pasB: 2.5, pasH: 5, label: 'Poids (kg)', dec: true, pdc: true })}
     <button onclick="validerSerie()">Valider la série</button>
     <button class="sec" onclick="quitter()">Arrêter la séance</button>`;
 }
@@ -641,19 +856,16 @@ function rendreFin(c) {
     const p = progressionExo(e.nom);
     return `<div class="ligne"><span>${e.nom}</span><span class="mut">${p.icone} ${p.texte}</span></div>`;
   }).join('');
-  const fait = faitCetteSemaine();
-  const prochain = prochainType(fait);
+  const prochain = prochainType(faitCetteSemaine());
   c.innerHTML = `
     <div class="big">Bilan de séance</div>
     <div class="duo" style="margin-top:6px">
-      <div class="option"><div class="tag">DÉPENSE THÉORIQUE</div><div class="stat">${st.kcal} kcal</div></div>
+      <div class="option"><div class="tag">DÉPENSE THÉORIQUE</div><div class="stat">${st.kcal} kcal</div><div class="mut">muscu ${st.kcalMuscu} · cardio ${st.kcalCardio}</div></div>
       <div class="option"><div class="tag">ÉQUIVALENT GRAISSE</div><div class="stat">≈ ${st.gras} g</div></div>
       <div class="option"><div class="tag">VOLUME SOULEVÉ</div><div class="stat">${st.volume} kg</div></div>
       <div class="option"><div class="tag">DURÉE ESTIMÉE</div><div class="stat">${st.minutes} min</div></div>
     </div>
-    <div class="mut" style="margin-top:10px">Ces chiffres sont des estimations. Le volume soulevé n'est pas du muscle gagné, on ne peut pas le mesurer ici : c'est le travail fourni, et c'est lui qui fait progresser.</div>
-    <label>Ton poids (kg), pour le calcul</label>
-    <input id="f-pc" type="text" inputmode="decimal" value="${poidsCorps()}" onchange="savePC(this.value)">
+    <div class="mut" style="margin-top:10px">Estimations. Le volume soulevé n'est pas du muscle gagné : c'est le travail fourni, et c'est lui qui fait progresser. Calcul avec ton poids de corps (${poidsCorps()} kg).</div>
     <div class="big" style="font-size:16px;margin-top:12px">Par rapport à la dernière fois</div>
     ${progs}
     <div class="big" style="font-size:16px;margin-top:14px">Comment c'était ?</div>
@@ -720,7 +932,8 @@ function conseil() {
 
 // ================== SAUVEGARDE / IMPORT ==================
 function exporter() {
-  const blob = new Blob([JSON.stringify(donnees, null, 2)], { type: 'application/json' });
+  const sauvegarde = { donnees, cardio, suivi };
+  const blob = new Blob([JSON.stringify(sauvegarde, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = 'muscu-' + aujourdhui() + '.json';
@@ -739,7 +952,16 @@ function importer(e) {
   lecteur.onload = () => {
     try {
       if (f.name.toLowerCase().endsWith('.json')) {
-        donnees = JSON.parse(lecteur.result);
+        const obj = JSON.parse(lecteur.result);
+        if (Array.isArray(obj)) {
+          donnees = obj;
+        } else {
+          donnees = obj.donnees || [];
+          cardio = obj.cardio || [];
+          suivi = obj.suivi || [];
+          sauverCardio();
+          sauverSuivi();
+        }
       } else {
         const lignes = lecteur.result.split(/\r?\n/).filter(Boolean);
         const entete = lignes.shift().split(',').map(h => h.trim());
@@ -749,6 +971,7 @@ function importer(e) {
           const brut = (c[i('poids_kg')] || '').trim();
           const pdc = (c[i('poids_de_corps')] || '').trim().toLowerCase() === 'oui';
           return {
+            id: uid(),
             date: normDate(c[i('date')]),
             exercice: c[i('exercice')].trim(),
             reps: parseInt(c[i('reps')]),
@@ -756,8 +979,10 @@ function importer(e) {
           };
         });
       }
+      donnees.forEach(d => { if (!d.id) d.id = uid(); });
       sauver();
-      rafraichir();
+      rafraichirCoach();
+      rafraichirHisto();
       alert(donnees.length + ' séries importées');
     } catch (err) {
       alert('Fichier non reconnu : ' + err.message);
@@ -767,8 +992,11 @@ function importer(e) {
 }
 
 // ================== DÉMARRAGE ==================
+sauver();
 chargerSeance();
-rafraichir();
+rafraichirCoach();
+rendreSaisie();
+rendrePPL();
 </script>
 </body>
 </html>
