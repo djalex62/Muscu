@@ -17,15 +17,17 @@ section{display:none}
 section.on{display:block}
 .card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px}
 input,select{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--txt);font-size:16px;margin:6px 0;appearance:none}
-button{width:100%;padding:14px;border:0;border-radius:12px;background:var(--acc);color:#111;font-weight:700;font-size:16px;margin-top:6px;cursor:pointer}
+button{width:100%;padding:14px;border:0;border-radius:12px;background:var(--acc);color:#111;font-weight:700;font-size:16px;margin-top:8px;cursor:pointer}
 button.sec{background:var(--line);color:var(--txt)}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);padding-bottom:env(safe-area-inset-bottom);border-top:1px solid var(--line)}
 nav button{width:20%;border-radius:0;background:none;color:var(--mut);font-size:12px;padding:12px 0;margin:0;font-weight:600}
 nav button.on{color:var(--acc)}
-.ligne{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.ligne{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
 .mut{color:var(--mut);font-size:14px}
-.big{font-size:18px;font-weight:700;margin:10px 0 4px}
+.big{font-size:20px;font-weight:700;margin:8px 0 4px}
 label{font-size:13px;color:var(--mut)}
+.msg{background:#1f2633;border-left:3px solid var(--acc);border-radius:10px;padding:12px;margin:12px 0;font-size:15px;line-height:1.4}
+.mini{width:auto;padding:8px 12px;margin:0;font-size:15px}
 </style>
 </head>
 <body>
@@ -86,7 +88,7 @@ label{font-size:13px;color:var(--mut)}
 
 <nav>
   <button class="on" onclick="onglet('saisie',this)">Saisie</button>
-  <button onclick="onglet('ppl',this)">PPL</button>
+  <button onclick="onglet('ppl',this)">Séance</button>
   <button onclick="onglet('historique',this)">Historique</button>
   <button onclick="onglet('progression',this)">Progression</button>
   <button onclick="onglet('coach',this)">Coach</button>
@@ -94,11 +96,13 @@ label{font-size:13px;color:var(--mut)}
 
 <script>
 const CLE = 'muscu-v1';
+const CLE_SEANCE = 'seance-en-cours';
+const CLE_MSG = 'msg-vus';
 const PAS = 2.5;
 let donnees = JSON.parse(localStorage.getItem(CLE) || '[]');
 let chart = null;
 
-// ----- Banque d'exercices par zone (modifie les noms si besoin) -----
+// ================== BANQUE ==================
 const BANQUE = {
   pecs: ['Développé couché', 'Développé incliné barre', 'Vertical chest press', 'Écarté poulie vis-à-vis', 'Développé incliné haltères'],
   epaules: ['Développé militaire', 'Élévations latérales', 'Oiseau haltères'],
@@ -107,7 +111,11 @@ const BANQUE = {
   biceps: ['Curl barre', 'Curl haltères', 'Curl marteau'],
   jambes: ['Squat', 'Leg press', 'Fentes marchées', 'Soulevé de terre roumain', 'Leg curl']
 };
-// Trame PPL : une zone par ligne de séance
+// Exercices polyarticulaires : passent avant les isolations
+const POLY = ['Développé couché', 'Développé incliné barre', 'Vertical chest press', 'Développé militaire',
+              'Tractions pronation', 'Rowing bûcheron', 'Tirage vertical pronation', 'Squat', 'Leg press',
+              'Fentes marchées', 'Soulevé de terre roumain', 'Dips'];
+const ZONE_ORDRE = { pecs: 0, epaules: 1, triceps: 2, dos: 0, biceps: 1, jambes: 0 };
 const TRAME = {
   push: ['pecs', 'pecs', 'epaules', 'triceps'],
   pull: ['dos', 'dos', 'dos', 'biceps'],
@@ -116,10 +124,41 @@ const TRAME = {
 const GROUPE = { pecs: 'push', epaules: 'push', triceps: 'push', dos: 'pull', biceps: 'pull', jambes: 'leg' };
 const LIB = { push: 'Push', pull: 'Pull', leg: 'Legs' };
 
-let pplForce = null;        // null = automatique, sinon 'push' | 'pull' | 'leg' | 'plaisir'
-let seanceCourante = null;  // { type, lignes: [{cat, nom, series, fourchette}] }
+// Messages motivants : tirés sans répétition tant qu'il en reste de non vus
+const MESSAGES = [
+  "Série validée. Le muscle retient exactement ce que tu lui imposes.",
+  "Propre. Pas de triche, pas de jus, juste du travail.",
+  "Tu ne choisis pas le résultat, tu choisis la répétition. Et celle-là était bonne.",
+  "Le muscle ne sait pas que c'est mardi. Il sait juste qu'il a bossé.",
+  "Une série de plus que personne ne verra. C'est justement celle qui compte.",
+  "Respire, relève, recommence. Simple comme ça.",
+  "Les gens qui progressent ne sont pas forcément les plus motivés, ce sont ceux qui reviennent.",
+  "Ça pique un peu ? Bien. Ça veut dire que ça travaille.",
+  "Pas besoin d'être parfait, juste d'être là. Et tu es là.",
+  "Charge lourde, série propre. Ça, c'est du sérieux.",
+  "Une chose faite vaut mieux que dix planifiées.",
+  "Tu construis la version de toi qui réussira la prochaine série.",
+  "Encore une de faite. Le compteur tourne.",
+  "Les résultats arrivent souvent en silence. Un jour tu te retournes et ça se voit.",
+  "Calme, contrôlé, efficace. Exactement ça.",
+  "Tes jambes te remercieront demain, promis.",
+  "Pas de comparaison aujourd'hui, juste toi et ta barre.",
+  "Un kilo de plus ou une rep de plus, c'est ça, la progression.",
+  "Tu ne t'es pas laissé dicter la série par la fatigue. Bien joué.",
+  "Chaque série validée est un petit engagement tenu envers toi-même.",
+  "Ta régularité fait plus pour toi qu'une séance parfaite isolée.",
+  "Le plus dur, c'est souvent de commencer. Tu as déjà passé cette étape.",
+  "Ça, c'est une série qui ne ment pas.",
+  "Concentré, maîtrisé. On garde ce rythme.",
+  "Tu avances, même quand ce n'est pas spectaculaire.",
+  "Une bonne série, c'est une série dont tu sais exactement ce que tu as fait. C'est le cas.",
+  "Ton toi de demain te dit merci.",
+  "Pause, respire, puis on enchaîne.",
+  "Petit pas, grosse habitude.",
+  "Tu as fait mieux qu'hier, ou tu as fait propre. Dans les deux cas, c'est gagné."
+];
 
-// ----- Dates (heure locale) -----
+// ================== UTILITAIRES ==================
 const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const aujourdhui = () => iso(new Date());
 const debutSemaine = () => {
@@ -128,18 +167,55 @@ const debutSemaine = () => {
   d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
   return iso(d);
 };
-
 const sauver = () => localStorage.setItem(CLE, JSON.stringify(donnees));
 const exos = () => [...new Set(donnees.map(d => d.exercice))].sort((a, b) => a.localeCompare('fr'));
 const arrondi = v => Math.round(v / PAS) * PAS;
 const sortie = t => document.getElementById('c-reponse').textContent = t;
+const estPoly = n => POLY.some(p => p.toLowerCase() === n.toLowerCase());
+const reglage = n => estPoly(n) ? { series: 3, fourchette: '6-10' } : { series: 3, fourchette: '10-15' };
 
+function categorie(nom) {
+  const n = nom.trim().toLowerCase();
+  for (const c in BANQUE) if (BANQUE[c].some(x => x.toLowerCase() === n)) return c;
+  return null;
+}
+function tirer(cat, deja) {
+  const pool = BANQUE[cat].filter(n => !deja.some(x => x.toLowerCase() === n.toLowerCase()));
+  return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
+}
+function derniere(nom) {
+  const s = donnees.filter(d => d.exercice.toLowerCase() === nom.toLowerCase() && d.poids);
+  if (!s.length) return null;
+  const dt = s.map(x => x.date).sort().pop();
+  return { poids: Math.max(...s.filter(x => x.date === dt).map(x => x.poids)), date: dt };
+}
+function favori() {
+  const compte = {};
+  const vus = new Set();
+  donnees.forEach(d => {
+    const cle = d.exercice.toLowerCase() + '|' + d.date;
+    if (!vus.has(cle)) { vus.add(cle); compte[d.exercice] = (compte[d.exercice] || 0) + 1; }
+  });
+  const top = Object.entries(compte).sort((a, b) => b[1] - a[1])[0];
+  return top ? top[0] : null;
+}
+function msgSuivant() {
+  let vus = JSON.parse(localStorage.getItem(CLE_MSG) || '[]');
+  let libres = MESSAGES.map((_, i) => i).filter(i => !vus.includes(i));
+  if (!libres.length) { vus = []; libres = MESSAGES.map((_, i) => i); }
+  const i = libres[Math.floor(Math.random() * libres.length)];
+  vus.push(i);
+  localStorage.setItem(CLE_MSG, JSON.stringify(vus));
+  return MESSAGES[i];
+}
+
+// ================== NAVIGATION ==================
 function onglet(id, btn) {
   document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === id));
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b === btn));
   rafraichir();
   if (id === 'progression') tracer();
-  if (id === 'ppl') afficherSeance();
+  if (id === 'ppl') rendrePPL();
 }
 
 function rafraichir() {
@@ -151,12 +227,10 @@ function rafraichir() {
     sel.innerHTML = liste.map(e => `<option>${e}</option>`).join('');
     if (liste.includes(v)) sel.value = v;
   });
-
   const jour = donnees.filter(d => d.date === aujourdhui());
   document.getElementById('du-jour').innerHTML = jour.length
     ? jour.map(d => `<div class="ligne"><span>${d.exercice}</span><span>${d.reps} × ${d.poids ?? 'PDC'}${d.poids ? ' kg' : ''}</span></div>`).join('')
     : '<div class="mut">Aucune série saisie aujourd\'hui</div>';
-
   const dates = [...new Set(donnees.map(d => d.date))].sort().reverse();
   document.getElementById('liste-histo').innerHTML = dates.slice(0, 80).map(dt => {
     const s = donnees.filter(d => d.date === dt);
@@ -179,55 +253,15 @@ function ajouterSerie() {
   rafraichir();
 }
 
-// ----- PPL -----
-function categorie(nom) {
-  const n = nom.trim().toLowerCase();
-  for (const c in BANQUE) if (BANQUE[c].some(x => x.toLowerCase() === n)) return c;
-  return null;
+// ================== CONSTRUCTION DE LA SÉANCE ==================
+// Ordre : polyarticulaires d'abord, puis isolations ; à l'intérieur, par zone
+function trier(lignes) {
+  return [...lignes].sort((a, b) =>
+    (estPoly(a.nom) ? 0 : 1) - (estPoly(b.nom) ? 0 : 1) || ZONE_ORDRE[a.cat] - ZONE_ORDRE[b.cat]
+  );
 }
-
-// Une zone est "faite" si au moins 2 exercices différents de ce groupe ont été notés depuis lundi
-function faitCetteSemaine() {
-  const debut = debutSemaine();
-  const vus = { push: new Set(), pull: new Set(), leg: new Set() };
-  donnees.filter(d => d.date >= debut).forEach(d => {
-    const c = categorie(d.exercice);
-    if (c) vus[GROUPE[c]].add(d.exercice.toLowerCase());
-  });
-  return { push: vus.push.size >= 2, pull: vus.pull.size >= 2, leg: vus.leg.size >= 2 };
-}
-
-// Dernière charge notée pour un exercice
-function derniere(nom) {
-  const s = donnees.filter(d => d.exercice.toLowerCase() === nom.toLowerCase() && d.poids);
-  if (!s.length) return null;
-  const dt = s.map(x => x.date).sort().pop();
-  const m = Math.max(...s.filter(x => x.date === dt).map(x => x.poids));
-  return { poids: m, date: dt };
-}
-
-// Exercice le plus fait (nombre de séances où il apparaît)
-function favori() {
-  const compte = {};
-  const vus = new Set();
-  donnees.forEach(d => {
-    const cle = d.exercice.toLowerCase() + '|' + d.date;
-    if (!vus.has(cle)) {
-      vus.add(cle);
-      compte[d.exercice] = (compte[d.exercice] || 0) + 1;
-    }
-  });
-  const top = Object.entries(compte).sort((a, b) => b[1] - a[1])[0];
-  return top ? top[0] : null;
-}
-
-// Tire un exercice au hasard dans une zone, sans doublon
-function tirer(cat, deja) {
-  const pool = BANQUE[cat].filter(n => !deja.some(x => x.toLowerCase() === n.toLowerCase()));
-  return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
-}
-
 function construire(type) {
+  let lignes = [];
   if (type === 'plaisir') {
     const noms = [];
     const f = favori();
@@ -238,64 +272,251 @@ function construire(type) {
       const n = tirer(c, noms.map(x => x.nom));
       if (n) noms.push({ cat: c, nom: n });
     }
-    return noms.map(x => ({ ...x, series: 3, fourchette: '8-12' }));
+    lignes = noms;
+  } else {
+    const noms = [];
+    TRAME[type].forEach(c => {
+      const n = tirer(c, noms);
+      if (n) { noms.push(n); lignes.push({ cat: c, nom: n }); }
+    });
   }
-  const out = [];
-  const noms = [];
-  TRAME[type].forEach((c, i) => {
-    const n = tirer(c, noms);
-    if (n) {
-      noms.push(n);
-      out.push({ cat: c, nom: n, series: i === 0 ? 4 : 3, fourchette: i === 0 ? '6-8' : '10-12' });
-    }
+  return trier(lignes.map(l => ({ ...l, ...reglage(l.nom) })));
+}
+function typeAuto() {
+  const f = faitCetteSemaine();
+  return ['push', 'pull', 'leg'].find(t => !f[t]) || 'plaisir';
+}
+function faitCetteSemaine() {
+  const debut = debutSemaine();
+  const vus = { push: new Set(), pull: new Set(), leg: new Set() };
+  donnees.filter(d => d.date >= debut).forEach(d => {
+    const c = categorie(d.exercice);
+    if (c) vus[GROUPE[c]].add(d.exercice.toLowerCase());
   });
-  return out;
+  return { push: vus.push.size >= 2, pull: vus.pull.size >= 2, leg: vus.leg.size >= 2 };
 }
 
-function afficherSeance() {
-  const fait = faitCetteSemaine();
-  const type = pplForce || (['push', 'pull', 'leg'].find(t => !fait[t]) || 'plaisir');
-  seanceCourante = { type, lignes: construire(type) };
-  dessiner(fait);
-}
+// ================== SÉANCE GUIDÉE ==================
+let apercu = null;   // séance proposée avant de démarrer
+let pplForce = null; // null = auto
+let seance = null;   // séance en cours (sauvegardée)
 
-function construireSeance() {
-  seanceCourante.lignes = construire(seanceCourante.type);
-  dessiner(faitCetteSemaine());
+function sauverSeance() {
+  if (seance) localStorage.setItem(CLE_SEANCE, JSON.stringify(seance));
+  else localStorage.removeItem(CLE_SEANCE);
 }
-
-function changer(i) {
-  const L = seanceCourante.lignes;
-  const autre = tirer(L[i].cat, L.map(x => x.nom));
-  if (autre) L[i].nom = autre;
-  dessiner(faitCetteSemaine());
+function chargerSeance() {
+  try { seance = JSON.parse(localStorage.getItem(CLE_SEANCE) || 'null'); } catch (e) { seance = null; }
 }
-
+function preparer() {
+  if (apercu) return;
+  const t = pplForce || typeAuto();
+  apercu = { type: t, lignes: construire(t) };
+}
 function forcer(t) {
   pplForce = t;
-  afficherSeance();
+  apercu = null;
+  rendrePPL();
+}
+function changerApercu(i) {
+  const L = apercu.lignes;
+  const n = tirer(L[i].cat, L.map(x => x.nom));
+  if (n) L[i] = { ...L[i], nom: n, ...reglage(n) };
+  apercu.lignes = trier(L);
+  rendrePPL();
+}
+function autreSeance() {
+  apercu = null;
+  rendrePPL();
+}
+function demarrer() {
+  preparer();
+  seance = {
+    type: apercu.type, ex: apercu.lignes, i: 0, phase: 'echauf',
+    k: 1, n: apercu.lignes[0].series, msg: '', compte: 0
+  };
+  apercu = null;
+  sauverSeance();
+  rendrePPL();
+}
+function quitter() {
+  if (!confirm('Arrêter la séance ? Les séries déjà validées restent enregistrées.')) return;
+  seance = null;
+  apercu = null;
+  sauverSeance();
+  rendrePPL();
+}
+function terminer() {
+  seance = null;
+  sauverSeance();
+  rendrePPL();
 }
 
-function dessiner(fait) {
-  const titre = seanceCourante.type === 'plaisir' ? 'Séance plaisir' : LIB[seanceCourante.type];
-  const etat = ['push', 'pull', 'leg'].map(t => `${LIB[t]} ${fait[t] ? '✓' : '–'}`).join(' · ');
-  const f = favori();
-  const lignes = seanceCourante.lignes.map((l, i) => {
-    const d = derniere(l.nom);
-    const info = d ? `dernière fois : ${d.poids} kg (${d.date.slice(8)}/${d.date.slice(5, 7)})` : 'pas encore noté';
-    return `<div class="ligne" style="align-items:center">
-      <div><div>${l.nom}</div><div class="mut">${l.series} × ${l.fourchette} · ${info}</div></div>
-      <button class="sec" style="width:auto;padding:8px 12px;margin:0" onclick="changer(${i})">↻</button>
-    </div>`;
-  }).join('');
+function lireChamps() {
+  const reps = parseInt(document.getElementById('f-reps').value);
+  const brut = document.getElementById('f-poids').value.replace(',', '.').trim();
+  return { reps, poids: brut === '' ? null : parseFloat(brut) };
+}
+function enregistrer(nom, reps, poids) {
+  donnees.push({ date: aujourdhui(), exercice: nom, reps, poids });
+  sauver();
+  if (seance) seance.compte++;
+}
+function validerEchauf() {
+  const e = seance.ex[seance.i];
+  const { reps, poids } = lireChamps();
+  if (reps > 0) enregistrer(e.nom, reps, poids);
+  seance.phase = 'travail';
+  seance.k = 1;
+  seance.msg = '';
+  sauverSeance();
+  rendrePPL();
+}
+function passerEchauf() {
+  seance.phase = 'travail';
+  seance.k = 1;
+  seance.msg = '';
+  sauverSeance();
+  rendrePPL();
+}
+function validerSerie() {
+  const e = seance.ex[seance.i];
+  const { reps, poids } = lireChamps();
+  if (!(reps > 0)) return alert('Renseigne les répétitions');
+  enregistrer(e.nom, reps, poids);
+  seance.msg = msgSuivant();
+  seance.k++;
+  if (seance.k > seance.n) seance.phase = 'bonus';
+  sauverSeance();
+  rendrePPL();
+}
+function bonusOui() {
+  seance.n = seance.k;
+  seance.phase = 'travail';
+  seance.msg = '';
+  sauverSeance();
+  rendrePPL();
+}
+function bonusNon() {
+  suivant();
+}
+function suivant() {
+  seance.i++;
+  seance.msg = '';
+  if (seance.i >= seance.ex.length) {
+    seance.phase = 'fin';
+  } else {
+    seance.phase = 'echauf';
+    seance.k = 1;
+    seance.n = seance.ex[seance.i].series;
+  }
+  sauverSeance();
+  rendrePPL();
+}
+function remplacer() {
+  const e = seance.ex[seance.i];
+  const n = tirer(e.cat, seance.ex.map(x => x.nom));
+  if (n) {
+    seance.ex[seance.i] = { ...e, nom: n, ...reglage(n) };
+    seance.n = seance.ex[seance.i].series;
+    sauverSeance();
+    rendrePPL();
+  }
+}
 
-  document.getElementById('ppl-contenu').innerHTML = `
-    <div class="mut">Cette semaine : ${etat}</div>
-    <div class="big">${titre}</div>
-    ${seanceCourante.type === 'plaisir' && f ? `<div class="mut">Basée sur ton exo le plus fait : ${f}</div>` : ''}
+function etatSemaine(fait) {
+  return ['push', 'pull', 'leg'].map(t => `${LIB[t]} ${fait[t] ? '✓' : '–'}`).join(' · ');
+}
+function infoDerniere(nom) {
+  const d = derniere(nom);
+  return d ? `dernière fois : ${d.poids} kg (${d.date.slice(8)}/${d.date.slice(5, 7)})` : 'pas encore noté';
+}
+
+function rendrePPL() {
+  const c = document.getElementById('ppl-contenu');
+  if (!seance) { c.innerHTML = ecranChoix(); return; }
+  const e = seance.ex[seance.i];
+  const total = seance.ex.length;
+
+  if (seance.phase === 'fin') {
+    c.innerHTML = `
+      <div class="big">Séance terminée</div>
+      <div class="mut">${seance.compte} séries validées aujourd'hui</div>
+      <div class="msg">Bien joué. Récupère bien, et on remet ça au prochain créneau.</div>
+      <button onclick="terminer()">Retour</button>`;
+    return;
+  }
+
+  if (seance.phase === 'echauf') {
+    const d = derniere(e.nom);
+    const suggere = d ? Math.round(d.poids * 0.5 / PAS) * PAS : '';
+    const suiv = seance.ex[seance.i + 1];
+    c.innerHTML = `
+      <div class="mut">Exercice ${seance.i + 1} sur ${total}</div>
+      <div class="big">${e.nom}</div>
+      <div class="mut">Objectif : ${e.series} × ${e.fourchette} · ${infoDerniere(e.nom)}</div>
+      <div class="msg">Échauffement facultatif : une série légère avant de commencer.</div>
+      <label>Répétitions</label>
+      <input id="f-reps" type="number" inputmode="numeric" placeholder="Ex. 12">
+      <label>Poids (kg)</label>
+      <input id="f-poids" type="text" inputmode="decimal" value="${suggere}">
+      <button onclick="validerEchauf()">Valider l'échauffement</button>
+      <button class="sec" onclick="passerEchauf()">Passer l'échauffement</button>
+      <button class="sec" onclick="remplacer()">Remplacer cet exercice</button>
+      <button class="sec" onclick="quitter()">Arrêter la séance</button>
+      ${suiv ? `<div class="mut" style="margin-top:10px">Ensuite : ${suiv.nom}</div>` : ''}`;
+    return;
+  }
+
+  if (seance.phase === 'bonus') {
+    const suiv = seance.ex[seance.i + 1];
+    c.innerHTML = `
+      <div class="mut">Exercice ${seance.i + 1} sur ${total}</div>
+      <div class="big">${e.nom}</div>
+      ${seance.msg ? `<div class="msg">${seance.msg}</div>` : ''}
+      <div class="big" style="margin-top:14px">Série bonus ?</div>
+      <button onclick="bonusOui()">Oui, une de plus</button>
+      <button class="sec" onclick="bonusNon()">Non, exercice suivant</button>
+      ${suiv ? `<div class="mut" style="margin-top:10px">Ensuite : ${suiv.nom}</div>` : ''}
+      <button class="sec" onclick="quitter()">Arrêter la séance</button>`;
+    return;
+  }
+
+  // phase travail
+  const d = derniere(e.nom);
+  c.innerHTML = `
+    <div class="mut">Exercice ${seance.i + 1} sur ${total} · Série ${seance.k} sur ${seance.n}</div>
+    <div class="big">${e.nom}</div>
+    <div class="mut">Objectif : ${e.fourchette} reps</div>
+    ${seance.msg ? `<div class="msg">${seance.msg}</div>` : ''}
+    <label>Répétitions</label>
+    <input id="f-reps" type="number" inputmode="numeric" placeholder="Objectif ${e.fourchette}">
+    <label>Poids (kg)</label>
+    <input id="f-poids" type="text" inputmode="decimal" value="${d ? d.poids : ''}">
+    <button onclick="validerSerie()">Valider la série</button>
+    <button class="sec" onclick="quitter()">Arrêter la séance</button>`;
+}
+
+function ecranChoix() {
+  preparer();
+  const fait = faitCetteSemaine();
+  const lignes = apercu.lignes.map((l, i) => `
+    <div class="ligne">
+      <div>
+        <div>${l.nom}</div>
+        <div class="mut">${l.series} × ${l.fourchette} · ${infoDerniere(l.nom)}</div>
+      </div>
+      <button class="sec mini" onclick="changerApercu(${i})">↻</button>
+    </div>`).join('');
+  const f = favori();
+  return `
+    <div class="mut">Cette semaine : ${etatSemaine(fait)}</div>
+    <div class="big">${apercu.type === 'plaisir' ? 'Séance plaisir' : LIB[apercu.type]}</div>
+    ${apercu.type === 'plaisir' && f ? `<div class="mut">Autour de ton exo le plus fait : ${f}</div>` : ''}
     <div style="margin-top:8px">${lignes}</div>
-    <button onclick="construireSeance()">Autre séance</button>
-    <div class="mut" style="margin:14px 0 6px">Forcer la séance du jour</div>
+    <button onclick="demarrer()">Démarrer la séance</button>
+    <button class="sec" onclick="autreSeance()">Autre séance</button>
+    <div class="mut" style="margin:14px 0 4px">Forcer la séance du jour</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
       <button class="sec" onclick="forcer('push')">Push</button>
       <button class="sec" onclick="forcer('pull')">Pull</button>
@@ -305,7 +526,7 @@ function dessiner(fait) {
     <button class="sec" onclick="forcer(null)">Retour au choix automatique</button>`;
 }
 
-// ----- Progression -----
+// ================== PROGRESSION ==================
 function tracer() {
   const exo = document.getElementById('p-exo').value;
   const pts = {};
@@ -327,7 +548,7 @@ function tracer() {
   });
 }
 
-// ----- Coach -----
+// ================== COACH ==================
 function conseil() {
   const exo = document.getElementById('c-exo').value;
   const fourchette = document.getElementById('c-fourchette').value;
@@ -356,7 +577,6 @@ function conseil() {
   const travail = series.filter(s => s.poids >= max * 0.85);
   const atteint = travail.every(s => s.reps >= cible);
 
-  // Force estimée (Epley) seulement sur 3 à 10 reps, sur les 3 dernières séances
   const forces = dates.slice(-3).map(d => {
     const s = sessions[d];
     const mx = Math.max(...s.map(x => x.poids));
@@ -374,7 +594,7 @@ function conseil() {
   return sortie(`Reste à ${max} kg et vise ${cible} reps sur chaque série de travail.`);
 }
 
-// ----- Sauvegarde / import -----
+// ================== SAUVEGARDE / IMPORT ==================
 function exporter() {
   const blob = new Blob([JSON.stringify(donnees, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
@@ -382,13 +602,11 @@ function exporter() {
   a.download = 'muscu-' + aujourdhui() + '.json';
   a.click();
 }
-
 function normDate(s) {
   s = s.trim();
   const m = s.match(/^(\d{2})[-\/](\d{2})[-\/](\d{4})$/);
   return m ? `${m[3]}-${m[2]}-${m[1]}` : s;
 }
-
 function importer(e) {
   const f = e.target.files[0];
   if (!f) return;
@@ -424,6 +642,8 @@ function importer(e) {
   lecteur.readAsText(f);
 }
 
+// ================== DÉMARRAGE ==================
+chargerSeance();
 rafraichir();
 </script>
 </body>
