@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Muscu">
+<title>Muscu</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--bg:#0f1115;--card:#1a1d24;--txt:#eef0f3;--acc:#ff7a1a;--mut:#8a909c;--line:#2a2e38}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:var(--txt);padding:0 0 calc(74px + env(safe-area-inset-bottom));min-height:100vh}
+header{padding:calc(14px + env(safe-area-inset-top)) 16px 12px;font-size:20px;font-weight:700}
+main{padding:0 14px}
+section{display:none}
+section.on{display:block}
+.card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px}
+input,select{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--txt);font-size:16px;margin:6px 0;appearance:none}
+button{width:100%;padding:14px;border:0;border-radius:12px;background:var(--acc);color:#111;font-weight:700;font-size:16px;margin-top:6px;cursor:pointer}
+button.sec{background:var(--line);color:var(--txt)}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);padding-bottom:env(safe-area-inset-bottom);border-top:1px solid var(--line)}
+nav button{width:25%;border-radius:0;background:none;color:var(--mut);font-size:13px;padding:12px 0;margin:0;font-weight:600}
+nav button.on{color:var(--acc)}
+.ligne{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.mut{color:var(--mut);font-size:14px}
+.big{font-size:17px;font-weight:600;margin:12px 0 4px;line-height:1.4}
+label{font-size:13px;color:var(--mut)}
+</style>
+</head>
+<body>
+<header>Ma muscu</header>
+<main>
+
+<section id="saisie" class="on">
+  <div class="card">
+    <label>Exercice</label>
+    <input id="s-exo" list="liste-exos" placeholder="Ex. Développé couché">
+    <datalist id="liste-exos"></datalist>
+    <label>Répétitions</label>
+    <input id="s-reps" type="number" inputmode="numeric" placeholder="Ex. 8">
+    <label>Poids en kg (vide si poids de corps)</label>
+    <input id="s-poids" type="text" inputmode="decimal" placeholder="Ex. 80">
+    <button onclick="ajouterSerie()">Ajouter la série</button>
+  </div>
+  <div class="card">
+    <div class="mut">Aujourd'hui</div>
+    <div id="du-jour"></div>
+  </div>
+</section>
+
+<section id="historique">
+  <div class="card"><div id="liste-histo"></div></div>
+  <div class="card">
+    <button class="sec" onclick="exporter()">Exporter une sauvegarde (JSON)</button>
+    <label style="display:block;margin-top:12px">Importer un CSV ou une sauvegarde JSON</label>
+    <input type="file" accept=".csv,.json" onchange="importer(event)">
+    <div class="mut">L'import remplace les données actuelles. Exporte avant.</div>
+  </div>
+</section>
+
+<section id="progression">
+  <div class="card">
+    <label>Exercice</label>
+    <select id="p-exo" onchange="tracer()"></select>
+    <canvas id="graph" height="260"></canvas>
+  </div>
+</section>
+
+<section id="coach">
+  <div class="card">
+    <label>Exercice</label>
+    <select id="c-exo"></select>
+    <label>Fourchette de reps</label>
+    <input id="c-fourchette" value="6-8" placeholder="Ex. 6-8">
+    <button onclick="conseil()">Que prendre la prochaine fois ?</button>
+    <div class="big" id="c-reponse"></div>
+  </div>
+</section>
+
+</main>
+
+<nav>
+  <button class="on" onclick="onglet('saisie',this)">Saisie</button>
+  <button onclick="onglet('historique',this)">Historique</button>
+  <button onclick="onglet('progression',this)">Progression</button>
+  <button onclick="onglet('coach',this)">Coach</button>
+</nav>
+
+<script>
+const CLE = 'muscu-v1';
+const PAS = 2.5;
+let donnees = JSON.parse(localStorage.getItem(CLE) || '[]');
+let chart = null;
+
+const aujourdhui = () => new Date().toISOString().slice(0, 10);
+const sauver = () => localStorage.setItem(CLE, JSON.stringify(donnees));
+const exos = () => [...new Set(donnees.map(d => d.exercice))].sort((a, b) => a.localeCompare('fr'));
+const arrondi = v => Math.round(v / PAS) * PAS;
+const sortie = t => document.getElementById('c-reponse').textContent = t;
+
+function onglet(id, btn) {
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === id));
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b === btn));
+  rafraichir();
+  if (id === 'progression') tracer();
+}
+
+function rafraichir() {
+  const liste = exos();
+  document.getElementById('liste-exos').innerHTML = liste.map(e => `<option value="${e}">`).join('');
+  ['p-exo', 'c-exo'].forEach(id => {
+    const sel = document.getElementById(id);
+    const v = sel.value;
+    sel.innerHTML = liste.map(e => `<option>${e}</option>`).join('');
+    if (liste.includes(v)) sel.value = v;
+  });
+
+  const jour = donnees.filter(d => d.date === aujourdhui());
+  document.getElementById('du-jour').innerHTML = jour.length
+    ? jour.map(d => `<div class="ligne"><span>${d.exercice}</span><span>${d.reps} × ${d.poids ?? 'PDC'}${d.poids ? ' kg' : ''}</span></div>`).join('')
+    : '<div class="mut">Aucune série saisie aujourd\'hui</div>';
+
+  const dates = [...new Set(donnees.map(d => d.date))].sort().reverse();
+  document.getElementById('liste-histo').innerHTML = dates.slice(0, 80).map(dt => {
+    const s = donnees.filter(d => d.date === dt);
+    const ex = [...new Set(s.map(x => x.exercice))].join(', ');
+    return `<div class="ligne"><span>${dt}</span><span class="mut">${s.length} séries</span></div>
+            <div class="mut" style="padding-bottom:10px">${ex}</div>`;
+  }).join('') || '<div class="mut">Pas encore de séance</div>';
+}
+
+function ajouterSerie() {
+  const exercice = document.getElementById('s-exo').value.trim();
+  const reps = parseInt(document.getElementById('s-reps').value);
+  const brut = document.getElementById('s-poids').value.replace(',', '.').trim();
+  const poids = brut === '' ? null : parseFloat(brut);
+  if (!exercice || !reps) return alert('Exercice et répétitions requis');
+  donnees.push({ date: aujourdhui(), exercice, reps, poids });
+  sauver();
+  document.getElementById('s-reps').value = '';
+  document.getElementById('s-poids').value = '';
+  rafraichir();
+}
+
+function tracer() {
+  const exo = document.getElementById('p-exo').value;
+  const pts = {};
+  donnees.filter(d => d.exercice === exo && d.poids).forEach(d => {
+    pts[d.date] = Math.max(pts[d.date] || 0, d.poids);
+  });
+  const dates = Object.keys(pts).sort();
+  if (chart) chart.destroy();
+  chart = new Chart(document.getElementById('graph'), {
+    type: 'line',
+    data: {
+      labels: dates,
+      datasets: [{ label: 'Charge max (kg)', data: dates.map(d => pts[d]), borderColor: '#ff7a1a', backgroundColor: '#ff7a1a', tension: 0.25 }]
+    },
+    options: {
+      plugins: { legend: { labels: { color: '#eef0f3' } } },
+      scales: { x: { ticks: { color: '#8a909c', maxRotation: 45 } }, y: { ticks: { color: '#8a909c' } } }
+    }
+  });
+}
+
+function conseil() {
+  const exo = document.getElementById('c-exo').value;
+  const fourchette = document.getElementById('c-fourchette').value;
+  const cible = Math.max(0, ...(fourchette.match(/\d+/g) || []).map(Number));
+  if (!cible) return sortie('Fourchette invalide (ex. 6-8).');
+
+  const sessions = {};
+  donnees.filter(d => d.exercice === exo && d.poids).forEach(d => {
+    (sessions[d.date] ??= []).push(d);
+  });
+  const dates = Object.keys(sessions).sort();
+  if (!dates.length) return sortie(`${exo} : pas d'historique, commence léger et note tes charges.`);
+
+  const derniere = dates[dates.length - 1];
+  const jours = Math.floor((new Date(aujourdhui()) - new Date(derniere)) / 86400000);
+
+  if (jours > 21) {
+    const ref = dates.length > 1 ? dates[dates.length - 2] : derniere;
+    const charge = Math.max(...sessions[ref].map(s => s.poids));
+    const facteur = jours <= 28 ? 0.85 : 0.75;
+    return sortie(`Pause de ${jours} j. Reprise prudente autour de ${arrondi(charge * facteur)} kg.`);
+  }
+
+  const series = sessions[derniere];
+  const max = Math.max(...series.map(s => s.poids));
+  const travail = series.filter(s => s.poids >= max * 0.85);
+  const atteint = travail.every(s => s.reps >= cible);
+
+  // Force estimée (Epley) seulement sur 3 à 10 reps, sur les 3 dernières séances
+  const forces = dates.slice(-3).map(d => {
+    const s = sessions[d];
+    const mx = Math.max(...s.map(x => x.poids));
+    const e = s.filter(x => x.poids >= mx * 0.85 && x.reps >= 3 && x.reps <= Math.max(10, cible))
+                .map(x => x.poids * (1 + x.reps / 30));
+    return e.length ? Math.max(...e) : null;
+  }).filter(x => x !== null);
+
+  if (forces.length === 3 && forces[2] < forces[1] * 0.95 && forces[1] < forces[0] * 0.95) {
+    return sortie(`Force en baisse sur 2 séances. Décharge à ${arrondi(max * 0.9)} kg.`);
+  }
+  if (atteint) {
+    return sortie(`Objectif ${cible} reps validé à ${max} kg. Passe à ${arrondi(max + PAS)} kg.`);
+  }
+  return sortie(`Reste à ${max} kg et vise ${cible} reps sur chaque série de travail.`);
+}
+
+function exporter() {
+  const blob = new Blob([JSON.stringify(donnees, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'muscu-' + aujourdhui() + '.json';
+  a.click();
+}
+
+function normDate(s) {
+  s = s.trim();
+  const m = s.match(/^(\d{2})[-\/](\d{2})[-\/](\d{4})$/);
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : s;
+}
+
+function importer(e) {
+  const f = e.target.files[0];
+  if (!f) return;
+  if (donnees.length && !confirm('Remplacer les données actuelles ?')) return;
+  const lecteur = new FileReader();
+  lecteur.onload = () => {
+    try {
+      if (f.name.toLowerCase().endsWith('.json')) {
+        donnees = JSON.parse(lecteur.result);
+      } else {
+        const lignes = lecteur.result.split(/\r?\n/).filter(Boolean);
+        const entete = lignes.shift().split(',').map(h => h.trim());
+        const i = nom => entete.indexOf(nom);
+        donnees = lignes.map(l => {
+          const c = l.split(',');
+          const brut = (c[i('poids_kg')] || '').trim();
+          const pdc = (c[i('poids_de_corps')] || '').trim().toLowerCase() === 'oui';
+          return {
+            date: normDate(c[i('date')]),
+            exercice: c[i('exercice')].trim(),
+            reps: parseInt(c[i('reps')]),
+            poids: (pdc || !brut) ? null : parseFloat(brut)
+          };
+        });
+      }
+      sauver();
+      rafraichir();
+      alert(donnees.length + ' séries importées');
+    } catch (err) {
+      alert('Fichier non reconnu : ' + err.message);
+    }
+  };
+  lecteur.readAsText(f);
+}
+
+rafraichir();
+</script>
+</body>
+</html>
