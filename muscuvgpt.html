@@ -76,6 +76,75 @@ details[open] summary{margin-bottom:6px}
 #ppl-contenu .stepper{margin:12px 0 16px;}
 #ppl-contenu .stepper button{min-width:40px;}
 @media(max-width:390px){.stepper{gap:4px}.stepper button{min-width:36px;padding:9px 5px;font-size:13px}.stepper .valeur{min-width:42px;font-size:22px}.history-volume{font-size:11px}}
+
+
+/* MUSCU — interface mobile épurée */
+:root{--acc:#ff842e;--safe-bottom:env(safe-area-inset-bottom,0px)}
+html{min-height:100%;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{min-height:100dvh;padding-bottom:calc(68px + var(--safe-bottom));overscroll-behavior-y:contain}
+header{padding:calc(9px + env(safe-area-inset-top)) 16px 8px;font-size:17px;letter-spacing:.2px}
+main{padding:0 12px;max-width:620px;margin:0 auto}
+.card{padding:12px;border-radius:16px;margin-bottom:10px}
+nav{padding-top:4px;box-shadow:0 -8px 24px #0005;z-index:35}
+nav button{font-size:10px;line-height:1.15;padding:9px 1px 8px;min-width:0;letter-spacing:-.15px}
+nav button.on{font-weight:800}
+.stepper{gap:5px;margin:5px 0 8px}
+.stepper button{min-width:0;flex:1;padding:10px 3px;border-radius:10px;font-size:13px}
+.stepper .valeur{min-width:52px;font-size:25px;font-variant-numeric:tabular-nums}
+#ppl-contenu{padding:12px;min-height:0}
+#ppl-contenu .mut{font-size:12px}
+#ppl-contenu .big{font-size:21px;line-height:1.2}
+#ppl-contenu .emo{font-size:30px;margin:2px 0}
+#ppl-contenu label{font-size:12px;margin-top:5px}
+#ppl-contenu .msg,#ppl-contenu .feature-note{display:none!important}
+#ppl-contenu .express-badge{font-size:10px;padding:4px 7px;margin:0 0 7px}
+.session-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.session-track{height:4px;background:#303541;border-radius:99px;overflow:hidden;margin:5px 0 12px}
+.session-track>span{display:block;height:100%;background:var(--acc);border-radius:99px}
+.session-title{font-size:clamp(20px,5.7vw,27px);font-weight:800;line-height:1.12;letter-spacing:-.45px;margin:5px 0 3px}
+.session-sub{font-size:12px;color:var(--mut);margin-bottom:8px}
+.session-ref{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#13161c;border:1px solid var(--line);border-radius:10px;padding:7px 9px;margin:9px 0 10px;font-size:11px;color:var(--mut)}
+.session-ref b{color:var(--txt);font-weight:700}
+.session-set{display:flex;justify-content:space-between;align-items:center;margin:10px 0 4px}
+.session-set strong{font-size:13px}
+.session-set span{font-size:11px;color:var(--mut)}
+.session-mainbtn{width:100%;margin-top:9px;padding:15px 12px;border-radius:13px;font-size:16px;box-shadow:0 5px 18px #ff842e25}
+.session-secondary{display:flex;justify-content:center;gap:18px;margin-top:9px}
+.session-secondary button{width:auto;padding:5px 2px;background:none;color:var(--mut);font-size:12px;font-weight:600;margin:0}
+.session-quick{display:flex;justify-content:center;gap:8px;align-items:center;margin-top:8px}
+.session-quick button{width:auto;margin:0;padding:7px 10px;font-size:11px}
+.session-choice{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:12px}
+.session-choice button{padding:11px 4px;margin:0;font-size:13px}
+.session-home{padding:6px 1px 2px}
+.session-home .session-title{font-size:26px;margin:5px 0 7px}
+.session-week{display:flex;gap:6px;margin:14px 0}
+.session-week span{flex:1;text-align:center;padding:8px 3px;border-radius:10px;background:#13161c;color:var(--mut);font-size:11px}
+.session-week .done{color:var(--acc);border:1px solid #ff842e66}
+.session-pill{display:inline-flex;align-items:center;gap:5px;padding:6px 9px;background:#252b36;border-radius:99px;font-size:11px;color:var(--mut)}
+.session-pill input{width:15px;height:15px;margin:0;accent-color:var(--acc)}
+.session-note{font-size:12px;color:var(--mut);line-height:1.4;margin-top:9px;text-align:center}
+.session-result{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.session-result .option{padding:10px}
+.session-result .stat{font-size:20px}
+.session-done{font-size:30px;text-align:center;margin:8px 0}
+#chrono-bar{bottom:calc(66px + var(--safe-bottom));left:8px;right:8px;padding:7px 9px;border-radius:13px}
+#chrono-time{font-size:21px}
+#chrono-bar button{padding:8px 9px;font-size:12px}
+/* Evite les débordements horizontaux sur les petits iPhone */
+*{min-width:0}
+input,select,textarea,button{max-width:100%;font-family:inherit}
+@media(max-width:390px){
+ main{padding:0 9px}
+ header{padding-left:12px}
+ #ppl-contenu{padding:10px}
+ .stepper{gap:4px}
+ .stepper button{padding:9px 2px;font-size:12px}
+ .stepper .valeur{min-width:43px;font-size:23px}
+ nav button{font-size:9px}
+ .session-ref{font-size:10px}
+}
+@media(min-height:800px){#ppl-contenu{padding:16px}.session-title{margin-top:9px}.session-ref{margin:14px 0}}
+
 </style>
 </head>
 <body>
@@ -1247,6 +1316,79 @@ function tracer(){
   if(window.Chart){const canvas=document.getElementById('graph');canvas.style.display='block';const n=document.getElementById('progression-chart-note');if(n)n.remove();tracerBase();return;}
   const canvas=document.getElementById('graph');canvas.style.display='none';let note=document.getElementById('progression-chart-note');if(!note){note=document.createElement('div');note.id='progression-chart-note';canvas.parentNode.insertBefore(note,canvas.nextSibling);}note.className='mut';note.textContent='Graphique indisponible hors connexion (Chart.js non chargé). Les séries restent enregistrées.';
 }
+
+
+
+// Nouvelle interface de séance : un seul objectif visible à la fois.
+function rendrePPL(){
+  const c=document.getElementById('ppl-contenu');
+  if(!c)return;
+  if(!seance){
+    const fait=faitCetteSemaine();
+    const jours=[['Push','push'],['Pull','pull'],['Legs','leg']];
+    c.innerHTML=`<div class="session-home">
+      <div class="session-head"><span class="session-pill">● PRÊT À PARTIR</span><label class="session-pill" style="margin:0"><input type="checkbox" ${modeExpress?'checked':''} onchange="toggleExpress()"> Express</label></div>
+      <div class="session-title">On s'entraîne ?</div>
+      <div class="session-sub">Une séance à la fois. Le reste, on s'en occupe après.</div>
+      <div class="session-week">${jours.map(([n,k])=>`<span class="${fait[k]?'done':''}">${fait[k]?'✓ ':''}${n}</span>`).join('')}</div>
+      <button class="session-mainbtn" onclick="ouvrirChoix()">Démarrer ma séance <span aria-hidden="true">→</span></button>
+      <div class="session-choice"><button class="sec" onclick="forcer('push')">Push</button><button class="sec" onclick="forcer('pull')">Pull</button><button class="sec" onclick="forcer('leg')">Legs</button></div>
+      <div class="session-quick"><button class="sec mini" onclick="forcer('plaisir')">Séance plaisir</button><button class="sec mini" onclick="ouvrirCardio()">+ Cardio</button></div>
+      <div class="session-note">${modeExpress?'Format express · 3 exercices · 2 séries':'Mode complet · progression guidée'}</div>
+    </div>`;
+    return;
+  }
+  if(seance.phase==='fin'){
+    const st=statsSeance();
+    const progs=seance.ex.map(e=>{const p=progressionExo(e.nom);return `<div class="ligne"><span>${e.nom}</span><span class="mut">${p.icone} ${p.texte}</span></div>`}).join('');
+    c.innerHTML=`<div class="session-home"><div class="session-done">🏁</div><div class="session-title" style="text-align:center">Séance terminée</div><div class="session-sub" style="text-align:center">Beau travail. C'est enregistré.</div>
+      <div class="session-result"><div class="option"><div class="tag">SÉRIES</div><div class="stat">${st.sets}</div></div><div class="option"><div class="tag">VOLUME</div><div class="stat">${st.volume.toLocaleString('fr-FR')} kg</div></div><div class="option"><div class="tag">DURÉE EST.</div><div class="stat">${st.minutes} min</div></div><div class="option"><div class="tag">ÉNERGIE EST.</div><div class="stat">${st.kcal} kcal</div></div></div>
+      ${progs}<div class="session-set"><strong>Comment tu te sens ?</strong><span>Ton ressenti affine le Coach</span></div><div class="trio"><button class="sec" onclick="noter(1)">Facile</button><button class="sec" onclick="noter(2)">Solide</button><button class="sec" onclick="noter(3)">Intense</button></div><div id="ressenti"></div><button class="session-mainbtn" onclick="terminer()">Terminer</button></div>`;
+    return;
+  }
+  const e=seance.ex[seance.i],total=seance.ex.length;
+  const progress=Math.round((seance.i/Math.max(1,total))*100);
+  const top=bornes(e.fourchette).top;
+  const head=`<div class="session-head"><span class="session-pill">${seance.modeExpress?'⚡ EXPRESS':'SÉANCE GUIDÉE'}</span><span class="mut">${seance.i+1} / ${total}</span></div><div class="session-track"><span style="width:${progress}%"></span></div>`;
+  if(seance.phase==='echauf'){
+    const d=derniere(e.nom),suggest=d?Math.round(d.poids*.5/PAS)*PAS:0;
+    c.innerHTML=`${head}<div class="session-title">${e.nom}</div><div class="session-sub">${e.series} séries · ${e.fourchette} reps visées</div>
+      <div class="session-ref"><span>Échauffement</span><b>Facultatif</b></div>
+      ${stepper({id:'f-reps',val:12,pasB:1,pasH:5,label:'Répétitions',dec:false})}
+      ${stepper({id:'f-poids',val:suggest,pasB:2.5,pasH:5,label:'Charge (kg)',dec:true,pdc:true})}
+      <button class="session-mainbtn" onclick="validerEchauf()">Valider l'échauffement</button>
+      <div class="session-secondary"><button onclick="passerEchauf()">Passer</button><button onclick="remplacer()">Changer d'exercice</button><button onclick="quitter()">Quitter</button></div>`;
+    return;
+  }
+  if(seance.phase==='travail'){
+    const hist=seriesDuJour(e.nom).filter(x=>!x.echauf);
+    const last=hist[hist.length-1]||derniere(e.nom);
+    const ref=referenceAvantAujourdhui(e.nom);
+    const auto=seance.autoSuggestion;
+    c.innerHTML=`${head}<div class="session-title">${e.nom}</div><div class="session-sub">${e.fourchette} répétitions ciblées</div>
+      <div class="session-ref"><span>${ref?'Dernière séance · '+ref.date:'Nouvel exercice'}</span><b>${ref?texteFantome(e.nom).replace('Fantôme · '+ref.date+' : ',''):'Ta référence commence ici'}</b></div>
+      <div class="session-set"><strong>Série ${seance.k} <span style="color:var(--mut);font-weight:500">/ ${seance.n}</span></strong><span>${hist.length} validée${hist.length>1?'s':''} aujourd'hui</span></div>
+      ${stepper({id:'f-reps',val:top,pasB:1,pasH:5,label:'Répétitions',dec:false})}
+      ${stepper({id:'f-poids',val:last?last.poids:0,pasB:2.5,pasH:5,label:'Charge (kg)',dec:true,pdc:true})}
+      ${auto?`<div class="session-ref"><span>Suggestion Coach</span><b>${auto.poids} kg <button class="sec mini" onclick="appliquerAuto()">Appliquer</button></b></div>`:''}
+      <button class="session-mainbtn" onclick="validerSerie()">Valider la série ✓</button>
+      <div class="session-secondary"><button onclick="quitter()">Mettre fin à la séance</button></div>`;
+    return;
+  }
+  if(seance.phase==='bonus'){
+    const ss=seriesDuJour(e.nom).filter(x=>!x.echauf),low=bornes(e.fourchette).low,manque=ss.some(x=>Number(x.reps)<low);
+    c.innerHTML=`${head}<div class="session-title">${e.nom}</div><div class="session-sub">${seance.n} séries terminées</div><div class="session-ref"><span>${manque?'Tu as été sous la cible':'Objectif atteint'}</span><b>${manque?'Optionnel':'Bien joué'}</b></div>
+      <button class="session-mainbtn" onclick="${manque?'faireDecharge()':'faireBonusIntelligent()'}">${manque?'Faire une dégressive':'Ajouter une série bonus'}</button>
+      <div class="session-secondary"><button onclick="passerFinisher()">Passer à la suite</button><button onclick="quitter()">Quitter</button></div>`;
+    return;
+  }
+  if(seance.phase==='bilan'){
+    const faites=seriesDuJour(e.nom).filter(x=>!x.echauf);
+    const lignes=faites.map((x,i)=>`<div class="ligne"><span>Série ${i+1}</span><b>${x.reps} × ${affiche(x.poids,true)}${x.poids?' kg':''}</b></div>`).join('');
+    c.innerHTML=`${head}<div class="session-title">Bien joué.</div><div class="session-sub">${e.nom} · récapitulatif</div>${lignes}<button class="session-mainbtn" onclick="suivant()">${seance.i+1<total?'Exercice suivant →':'Bilan de séance →'}</button>`;
+  }
+}
+
 
 // Initialisation du chrono persistant, y compris après rechargement / navigation.
 lireChrono();
