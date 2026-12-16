@@ -20,11 +20,11 @@ input,select{width:100%;padding:12px;border-radius:10px;border:1px solid var(--l
 button{width:100%;padding:14px;border:0;border-radius:12px;background:var(--acc);color:#111;font-weight:700;font-size:16px;margin-top:6px;cursor:pointer}
 button.sec{background:var(--line);color:var(--txt)}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);padding-bottom:env(safe-area-inset-bottom);border-top:1px solid var(--line)}
-nav button{width:25%;border-radius:0;background:none;color:var(--mut);font-size:13px;padding:12px 0;margin:0;font-weight:600}
+nav button{width:20%;border-radius:0;background:none;color:var(--mut);font-size:12px;padding:12px 0;margin:0;font-weight:600}
 nav button.on{color:var(--acc)}
 .ligne{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
 .mut{color:var(--mut);font-size:14px}
-.big{font-size:17px;font-weight:600;margin:12px 0 4px;line-height:1.4}
+.big{font-size:18px;font-weight:700;margin:10px 0 4px}
 label{font-size:13px;color:var(--mut)}
 </style>
 </head>
@@ -47,6 +47,10 @@ label{font-size:13px;color:var(--mut)}
     <div class="mut">Aujourd'hui</div>
     <div id="du-jour"></div>
   </div>
+</section>
+
+<section id="ppl">
+  <div class="card" id="ppl-contenu"></div>
 </section>
 
 <section id="historique">
@@ -82,6 +86,7 @@ label{font-size:13px;color:var(--mut)}
 
 <nav>
   <button class="on" onclick="onglet('saisie',this)">Saisie</button>
+  <button onclick="onglet('ppl',this)">PPL</button>
   <button onclick="onglet('historique',this)">Historique</button>
   <button onclick="onglet('progression',this)">Progression</button>
   <button onclick="onglet('coach',this)">Coach</button>
@@ -93,7 +98,37 @@ const PAS = 2.5;
 let donnees = JSON.parse(localStorage.getItem(CLE) || '[]');
 let chart = null;
 
-const aujourdhui = () => new Date().toISOString().slice(0, 10);
+// ----- Banque d'exercices par zone (modifie les noms si besoin) -----
+const BANQUE = {
+  pecs: ['Développé couché', 'Développé incliné barre', 'Vertical chest press', 'Écarté poulie vis-à-vis', 'Développé incliné haltères'],
+  epaules: ['Développé militaire', 'Élévations latérales', 'Oiseau haltères'],
+  triceps: ['Extension triceps poulie', 'Dips', 'Barre au front'],
+  dos: ['Tractions pronation', 'Rowing bûcheron', 'Tirage vertical pronation', 'Tirage horizontal poulie'],
+  biceps: ['Curl barre', 'Curl haltères', 'Curl marteau'],
+  jambes: ['Squat', 'Leg press', 'Fentes marchées', 'Soulevé de terre roumain', 'Leg curl']
+};
+// Trame PPL : une zone par ligne de séance
+const TRAME = {
+  push: ['pecs', 'pecs', 'epaules', 'triceps'],
+  pull: ['dos', 'dos', 'dos', 'biceps'],
+  leg:  ['jambes', 'jambes', 'jambes', 'jambes']
+};
+const GROUPE = { pecs: 'push', epaules: 'push', triceps: 'push', dos: 'pull', biceps: 'pull', jambes: 'leg' };
+const LIB = { push: 'Push', pull: 'Pull', leg: 'Legs' };
+
+let pplForce = null;        // null = automatique, sinon 'push' | 'pull' | 'leg' | 'plaisir'
+let seanceCourante = null;  // { type, lignes: [{cat, nom, series, fourchette}] }
+
+// ----- Dates (heure locale) -----
+const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const aujourdhui = () => iso(new Date());
+const debutSemaine = () => {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return iso(d);
+};
+
 const sauver = () => localStorage.setItem(CLE, JSON.stringify(donnees));
 const exos = () => [...new Set(donnees.map(d => d.exercice))].sort((a, b) => a.localeCompare('fr'));
 const arrondi = v => Math.round(v / PAS) * PAS;
@@ -104,6 +139,7 @@ function onglet(id, btn) {
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b === btn));
   rafraichir();
   if (id === 'progression') tracer();
+  if (id === 'ppl') afficherSeance();
 }
 
 function rafraichir() {
@@ -143,6 +179,133 @@ function ajouterSerie() {
   rafraichir();
 }
 
+// ----- PPL -----
+function categorie(nom) {
+  const n = nom.trim().toLowerCase();
+  for (const c in BANQUE) if (BANQUE[c].some(x => x.toLowerCase() === n)) return c;
+  return null;
+}
+
+// Une zone est "faite" si au moins 2 exercices différents de ce groupe ont été notés depuis lundi
+function faitCetteSemaine() {
+  const debut = debutSemaine();
+  const vus = { push: new Set(), pull: new Set(), leg: new Set() };
+  donnees.filter(d => d.date >= debut).forEach(d => {
+    const c = categorie(d.exercice);
+    if (c) vus[GROUPE[c]].add(d.exercice.toLowerCase());
+  });
+  return { push: vus.push.size >= 2, pull: vus.pull.size >= 2, leg: vus.leg.size >= 2 };
+}
+
+// Dernière charge notée pour un exercice
+function derniere(nom) {
+  const s = donnees.filter(d => d.exercice.toLowerCase() === nom.toLowerCase() && d.poids);
+  if (!s.length) return null;
+  const dt = s.map(x => x.date).sort().pop();
+  const m = Math.max(...s.filter(x => x.date === dt).map(x => x.poids));
+  return { poids: m, date: dt };
+}
+
+// Exercice le plus fait (nombre de séances où il apparaît)
+function favori() {
+  const compte = {};
+  const vus = new Set();
+  donnees.forEach(d => {
+    const cle = d.exercice.toLowerCase() + '|' + d.date;
+    if (!vus.has(cle)) {
+      vus.add(cle);
+      compte[d.exercice] = (compte[d.exercice] || 0) + 1;
+    }
+  });
+  const top = Object.entries(compte).sort((a, b) => b[1] - a[1])[0];
+  return top ? top[0] : null;
+}
+
+// Tire un exercice au hasard dans une zone, sans doublon
+function tirer(cat, deja) {
+  const pool = BANQUE[cat].filter(n => !deja.some(x => x.toLowerCase() === n.toLowerCase()));
+  return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
+}
+
+function construire(type) {
+  if (type === 'plaisir') {
+    const noms = [];
+    const f = favori();
+    if (f && categorie(f)) noms.push({ cat: categorie(f), nom: f });
+    const cats = Object.keys(BANQUE);
+    while (noms.length < 4) {
+      const c = cats[Math.floor(Math.random() * cats.length)];
+      const n = tirer(c, noms.map(x => x.nom));
+      if (n) noms.push({ cat: c, nom: n });
+    }
+    return noms.map(x => ({ ...x, series: 3, fourchette: '8-12' }));
+  }
+  const out = [];
+  const noms = [];
+  TRAME[type].forEach((c, i) => {
+    const n = tirer(c, noms);
+    if (n) {
+      noms.push(n);
+      out.push({ cat: c, nom: n, series: i === 0 ? 4 : 3, fourchette: i === 0 ? '6-8' : '10-12' });
+    }
+  });
+  return out;
+}
+
+function afficherSeance() {
+  const fait = faitCetteSemaine();
+  const type = pplForce || (['push', 'pull', 'leg'].find(t => !fait[t]) || 'plaisir');
+  seanceCourante = { type, lignes: construire(type) };
+  dessiner(fait);
+}
+
+function construireSeance() {
+  seanceCourante.lignes = construire(seanceCourante.type);
+  dessiner(faitCetteSemaine());
+}
+
+function changer(i) {
+  const L = seanceCourante.lignes;
+  const autre = tirer(L[i].cat, L.map(x => x.nom));
+  if (autre) L[i].nom = autre;
+  dessiner(faitCetteSemaine());
+}
+
+function forcer(t) {
+  pplForce = t;
+  afficherSeance();
+}
+
+function dessiner(fait) {
+  const titre = seanceCourante.type === 'plaisir' ? 'Séance plaisir' : LIB[seanceCourante.type];
+  const etat = ['push', 'pull', 'leg'].map(t => `${LIB[t]} ${fait[t] ? '✓' : '–'}`).join(' · ');
+  const f = favori();
+  const lignes = seanceCourante.lignes.map((l, i) => {
+    const d = derniere(l.nom);
+    const info = d ? `dernière fois : ${d.poids} kg (${d.date.slice(8)}/${d.date.slice(5, 7)})` : 'pas encore noté';
+    return `<div class="ligne" style="align-items:center">
+      <div><div>${l.nom}</div><div class="mut">${l.series} × ${l.fourchette} · ${info}</div></div>
+      <button class="sec" style="width:auto;padding:8px 12px;margin:0" onclick="changer(${i})">↻</button>
+    </div>`;
+  }).join('');
+
+  document.getElementById('ppl-contenu').innerHTML = `
+    <div class="mut">Cette semaine : ${etat}</div>
+    <div class="big">${titre}</div>
+    ${seanceCourante.type === 'plaisir' && f ? `<div class="mut">Basée sur ton exo le plus fait : ${f}</div>` : ''}
+    <div style="margin-top:8px">${lignes}</div>
+    <button onclick="construireSeance()">Autre séance</button>
+    <div class="mut" style="margin:14px 0 6px">Forcer la séance du jour</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <button class="sec" onclick="forcer('push')">Push</button>
+      <button class="sec" onclick="forcer('pull')">Pull</button>
+      <button class="sec" onclick="forcer('leg')">Legs</button>
+      <button class="sec" onclick="forcer('plaisir')">Plaisir</button>
+    </div>
+    <button class="sec" onclick="forcer(null)">Retour au choix automatique</button>`;
+}
+
+// ----- Progression -----
 function tracer() {
   const exo = document.getElementById('p-exo').value;
   const pts = {};
@@ -164,6 +327,7 @@ function tracer() {
   });
 }
 
+// ----- Coach -----
 function conseil() {
   const exo = document.getElementById('c-exo').value;
   const fourchette = document.getElementById('c-fourchette').value;
@@ -210,6 +374,7 @@ function conseil() {
   return sortie(`Reste à ${max} kg et vise ${cible} reps sur chaque série de travail.`);
 }
 
+// ----- Sauvegarde / import -----
 function exporter() {
   const blob = new Blob([JSON.stringify(donnees, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
